@@ -2,10 +2,12 @@ package io.github.bdrangova.pixeldust.navigation
 
 import androidx.compose.runtime.*
 import io.github.bdrangova.pixeldust.launch.LaunchGate
+import io.github.bdrangova.pixeldust.sources.Source
 import io.github.bdrangova.pixeldust.library.Entry
 import io.github.bdrangova.pixeldust.library.Library
 import io.github.bdrangova.pixeldust.library.Role
 import io.github.bdrangova.pixeldust.library.Section
+import io.github.bdrangova.pixeldust.library.ViewSpec
 import io.github.bdrangova.pixeldust.library.selection
 
 data class Option(val label: String, val value: String = "", val run: () -> Unit)
@@ -23,7 +25,8 @@ class Session(
         private set
     var appearance by mutableStateOf(prefs.appearance())
         private set
-    private val library = Library(prefs)
+    val library = Library(prefs)
+    val menus = LibraryMenus(this, library)
     private val gate = LaunchGate()
     val launching get() = gate.busy
     val favorites get() = library.favorites
@@ -45,9 +48,15 @@ class Session(
     fun replace(found: List<Entry>) {
         // A pre-launch scan can finish after Play. The next resume starts a fresh scan.
         if (launching) return
-        val old = active()
+        val old = if (loaded) active() else null
         library.replace(found)
         reconcile(old)
+    }
+
+    fun updateSource(source: Source) {
+        val previous = active()
+        library.update(source)
+        if (loaded && !launching) reconcile(previous)
     }
 
     // Materialize the initial selection too. A rename can move the first item.
@@ -55,7 +64,7 @@ class Session(
         for (pane in nav.cursors.indices) {
             for (section in Section.entries) {
                 val cursor = nav.cursors[pane].copy(section = section)
-                val id = library.items(section).selection(cursor.position.id)?.id
+                val id = library.items(section, cursor.view).selection(cursor.position.id)?.id
                 if (id != cursor.position.id) {
                     nav = nav.edit(pane) {
                         cursor.update(Position(id)).copy(section = it.section)
@@ -66,19 +75,44 @@ class Session(
         if (previous != null && previous.id != active()?.id) {
             when {
                 nav.sheet == Sheet.Details || (nav.sheet == null && nav.details(nav.owner)) ->
-                    fail("This entry is no longer available. Reinstall the original app, then retry.", previous)
+                    fail("This entry left the current view. Check its availability before retrying.", previous)
                 nav.sheet == null -> nav = nav.copy(row = 0)
             }
         }
     }
 
+    fun browse(view: ViewSpec) {
+        val i = nav.browser(nav.owner)
+        show(null)
+        focus(i)
+        nav = nav.edit(i) {
+            it.copy(section = Section.Library, view = view,
+                library = if (view == it.view) it.library else Position())
+        }
+        reconcile(null)
+        save()
+    }
+
+    fun refresh() {
+        show(null)
+        focus(nav.browser(nav.owner))
+        reconcile(null)
+        save()
+    }
+
     fun save() = prefs.save(nav)
-    fun items(index: Int) = library.items(nav.cursors[index].section)
+    // Scrolling only changes the cursor, never rebuild the search index for each pixel.
+    private val panes = List(2) { index ->
+        val filter = derivedStateOf(structuralEqualityPolicy()) { nav.cursors[index].let { it.section to it.view } }
+        derivedStateOf { library.items(filter.value.first, filter.value.second) }
+    }
+    // A cached favorite or file must never stand in for an installed app still being scanned.
+    fun items(index: Int) = if (loaded) panes[index].value else emptyList()
     fun current(index: Int) = items(index).selection(nav.cursors[index].position.id)
     fun active() = current(nav.browser(nav.owner))
     fun focus(pane: Int) { if (!launching) nav = nav.focus(pane) }
     fun transfer() { if (dual && !launching) nav = nav.transfer() }
-    fun show(sheet: Sheet?) { nav = nav.show(sheet) }
+    fun show(sheet: Sheet?, row: Int = 0) { nav = nav.show(sheet).copy(row = row) }
     fun fail(reason: String, entry: Entry? = null) {
         gate.reset()
         failedEntry = entry
@@ -86,21 +120,36 @@ class Session(
         show(Sheet.Error)
     }
 
+    fun dispatched() { gate.dispatched() }
+
     fun paused() {
         gate.paused()
         save()
     }
 
     fun resumed() {
-        if (gate.returned() == null) return
+        val id = gate.returned() ?: return
+        library.opened(id)
         prefs.hasReturned = true
         offeredHome = true
     }
 
     fun play(entry: Entry) {
-        if (!gate.begin(entry.id)) return
+        library.shelves.catalog(entry)?.let { return browse(ViewSpec(system = it, role = Role.Game)) }
+        if (library.shelves.members(entry.id).size > 1) return menus.copies(entry)
+        playCopy(entry)
+    }
+
+    // A retry is still the same request, including an unsaved handler and display.
+    fun retry(entry: Entry) {
+        if (entry.file == null) playCopy(entry) else menus.runner(entry, true)
+    }
+
+    fun playCopy(entry: Entry) {
+        if (entry.file != null && entry.runner == null) return menus.runner(entry, true)
+        if (!gate.begin(entry.id, preparing = entry.file != null)) return
         val browser = nav.browser(nav.owner)
-        select(browser, entry)
+        select(browser, entry.copy(id = library.shelves.rootId(entry.id)))
         show(null)
         save()
         open(entry)
@@ -171,15 +220,43 @@ class Session(
     )
 
     fun details(entry: Entry) = buildList {
+        val catalog = library.shelves.catalog(entry)
         val action = when {
+            catalog != null -> "Browse $catalog"
+            library.shelves.members(entry.id).size > 1 -> "Choose copy"
             !entry.available -> "Retry opening"
             entry.role == Role.Game -> "Play"
             else -> "Open app"
         }
         add(Option(action) { play(entry) })
         add(Option(if (entry.id in favorites) "Remove from Favorites" else "Add to Favorites") { toggle(entry) })
-        add(Option("Role", entry.role.name) { library.changeRole(entry) })
+        add(Option("Role", entry.role.name) { changeRole(entry) })
         add(Option("Back to library") { back() })
+        if (catalog != null) {
+            add(Option("Open app") { playCopy(entry) })
+            if (library.shelves.members(entry.id).size > 1) add(Option("Choose copy") { menus.copies(entry) })
+        }
+        add(Option("Organize") { menus.organize(entry) })
+        if (entry.file != null) add(Option("Emulator", library.choices.resolve(entry.id, entry.system)?.label ?: "Ask") {
+            menus.runner(entry, false)
+        })
+        library.shelves.previousRoles[entry.id]?.let { previous ->
+            add(Option("Undo role change", previous.name) { changeRole(entry, true) })
+        }
+    }
+
+    private fun changeRole(entry: Entry, undo: Boolean = false) {
+        library.changeRole(entry, undo)
+        if (undo) nav = nav.copy(row = 2)
+        if (active()?.id != entry.id) {
+            refresh()
+            if (!undo) menus.menu("Role changed", "${entry.title} no longer matches the filter.",
+                listOf(Option("Return to results") { show(null) }, Option("Undo role change") {
+                    library.changeRole(entry, true)
+                    refresh()
+                    select(nav.browser(nav.owner), entry)
+                }))
+        }
     }
 
     fun entryOptions(entry: Entry?) = entry?.let(::details) ?: listOf(
@@ -187,9 +264,10 @@ class Session(
     )
 
     fun options(): List<Option> = when (nav.sheet) {
+        Sheet.Menu -> menus.page?.options.orEmpty()
         Sheet.Settings -> settings()
         Sheet.Error -> listOfNotNull(
-            failedEntry?.let { entry -> Option("Retry") { play(entry) } },
+            failedEntry?.let { entry -> Option("Retry") { retry(entry) } },
             Option("Back to library") { show(null) },
         )
         else -> entryOptions(active())
@@ -206,6 +284,7 @@ class Session(
         if (launching) return
         when {
             nav.header != null -> focus(nav.owner)
+            nav.sheet == Sheet.Menu -> menus.page?.cancel?.invoke()
             nav.sheet != null -> show(null)
             nav.owner == 1 && dual -> focus(0)
             nav.cursors[nav.owner].section != Section.Apps -> section(nav.owner, Section.Apps)
@@ -236,6 +315,7 @@ class Session(
         }
         focus(pane)
         when (action) {
+            HeaderAction.Library -> menus.browse()
             HeaderAction.Apps -> section(pane, Section.Apps)
             HeaderAction.Favorites -> section(pane, Section.Favorites)
             HeaderAction.Settings -> show(Sheet.Settings)
@@ -257,11 +337,12 @@ class Session(
             action == Action.Back -> back()
             nav.header != null -> if (action == Action.Open) nav.header?.let { headerAction(nav.owner, it) }
             action == Action.Open && (nav.sheet != null || nav.details(nav.owner)) -> choose(nav.row)
-            nav.sheet != null -> return
+            nav.sheet != null || !loaded -> return
             action == Action.Favorite -> entry?.let(::toggle)
             action == Action.Open && entry?.available == true -> play(entry)
             entry != null -> show(Sheet.Details)
             nav.cursors[nav.owner].section == Section.Favorites -> switchSection()
+            nav.cursors[nav.owner].section == Section.Library -> menus.browse()
             else -> show(Sheet.Settings)
         }
     }

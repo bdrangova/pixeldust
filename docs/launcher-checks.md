@@ -1,6 +1,6 @@
 # Launcher verification
 
-Run `make check` at the repository root. Start the dedicated Android 13 AVD with `make dual` and install with `make run`. The app requests no optional permissions. Keep a second terminal open and use the exact emulator serial printed by Make. The physical Thor is a separate manual test.
+Run `make check` at the repository root. Start the dedicated Android 13 AVD with `make dual` and install with `make run`. App browsing needs no folder permission. File tests use only the selected directory. Keep a second terminal open and use the exact emulator serial printed by Make. The physical Thor is a separate manual test.
 
 ## Input and display changes
 
@@ -50,3 +50,37 @@ The fixture also adds 36 entries to exercise scrolling. Start with version 1. Sw
 Select Aardvark, put Pixeldust in the background, and update to version 2. Aardvark becomes Zebra at the opposite end of the grid. Check the new title is still selected and in view. Badge keeps its name and changes from a camera to a compass.
 
 Open a fixture entry’s details, background the launcher, uninstall the fixture and return. Confirm must never open the first unrelated app. In Favorites, confirming twice on an unavailable entry should preserve its star. Check Retry after reinstalling. Remove the fixture after the checks.
+
+## M2 upgrade and collections
+
+1. On M1, star an installed app, mark it as Game, and keep an unavailable favorite on the other pane. Record both positions in Independent mode. Install M2 in place, reopen and cold start. Compare the selections, roles and stars.
+2. In Details, add one game to two manual collections. Change and undo its role, including inside the All games filter. Press confirm after Undo and check the focused action remains valid.
+3. Save a partial title search with a role filter as a smart collection. Swap screens, disconnect the companion, and restart. Check the query and result. Hide the title and restore it from Manage hidden.
+4. Open an app twice. Verify one recent tile. Disable history and clear it. A later handoff should leave recent items empty.
+
+## M2 file routing
+
+Use a disposable emulator with dedicated empty test folders. Run `make runner-fixture` and install the two generated receivers on the selected AVD. These receivers display the test marker and never emulate a game.
+
+```sh
+adb -s emulator-NNNN install build/runner-fixture/alpha.apk
+adb -s emulator-NNNN install build/runner-fixture/beta.apk
+adb -s emulator-NNNN shell 'mkdir -p /sdcard/Documents/PixeldustM2A /sdcard/Documents/PixeldustM2B'
+adb -s emulator-NNNN shell 'echo PIXELDUST-A > /sdcard/Documents/PixeldustM2A/Moon.gba'
+adb -s emulator-NNNN shell 'echo PIXELDUST-B > /sdcard/Documents/PixeldustM2B/Moon.gba'
+```
+
+1. Add A through the picker. Discard its preview, verify nothing was imported, then add and accept both folders. Check each Moon shows its source. Group the two copies, check both remain selectable and split them again.
+2. Set alpha as the system default, then set beta on B. Confirm each receiver shows its own marker before and after restart. Open A once with beta and verify that the next launch uses alpha again.
+3. Remove beta. B should offer repair without starting alpha. Reinstall beta and retry. Request a companion launch with one screen and check for display repair.
+4. Disconnect B, restart and verify A still opens. Regrant B, verify one known file and zero new files, then open it again. Also move a test file out of its folder, rescan, restore it and rescan. Keep one copy and its original choice.
+5. Check a playlist with a CUE and referenced track, a missing track, an unsupported document, overlapping folders and cancellation. Never send an unrelated document to a receiver.
+6. On an authorized Thor, repeat checks using dedicated test data. Exercise removable storage loss during scanning with the owner. Verify a supported emulator with a permitted playable title before reporting gameplay or core support. Keep actual library data and device captures out of commits.
+
+## M2 review regressions
+
+- During a cold start, cached items must stay out of the grid until the installed app scan completes. Restore a linked selection with an unrelated favorite and verify no false Retry appears.
+- Use two folders with the same name and equal filenames. Preview each scan explicitly. Check that the labels stay distinct after restart. Remove access to one while its Details page is open in an available-only view. Confirm must never open the other copy.
+- Edit an accepted playlist to reference a new disc while leaving the old one in place. Check Play requests a rescan without dispatching the obsolete tracks. An incomplete GDI must not be playable.
+- Give an app an additional System role and select a catalog. Verify Browse, Open app and Choose copy remain reachable after grouping. Check Manage hidden can restore an excluded item.
+- Clear recent items and restart. Keep the labels of unavailable Favorites and manual collection entries. Check unrelated recent names were removed.

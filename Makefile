@@ -16,6 +16,7 @@ check-workspace:
 	bash -n tooling/avd.sh
 	bash -n tooling/run-emulator.sh
 	bash -n tooling/fixture.sh
+	bash -n tooling/runner-fixture.sh
 
 android:
 	cd apps/launcher && ./gradlew :app:assembleDebug
@@ -38,3 +39,7 @@ run: android
 .PHONY: fixture
 fixture: android
 	./tooling/fixture.sh
+
+.PHONY: runner-fixture
+runner-fixture: android
+	./tooling/runner-fixture.sh

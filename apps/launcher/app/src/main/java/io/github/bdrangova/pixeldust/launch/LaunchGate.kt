@@ -5,16 +5,20 @@ class LaunchGate {
     private var pending: String? = null
     private var leftLauncher = false
 
+    private var preparing = false
     val busy get() = pending != null
 
-    fun begin(id: String): Boolean {
+    fun begin(id: String, preparing: Boolean = false): Boolean {
         if (pending != null) return false
+        this.preparing = preparing
         pending = id
         return true
     }
 
+    fun dispatched() { preparing = false }
+
     fun paused() {
-        if (pending != null) leftLauncher = true
+        if (pending != null && !preparing) leftLauncher = true
     }
 
     fun returned(): String? {

@@ -1,11 +1,12 @@
 package io.github.bdrangova.pixeldust.navigation
 
 import io.github.bdrangova.pixeldust.library.Section
+import io.github.bdrangova.pixeldust.library.ViewSpec
 
 enum class Mode { Linked, Independent }
 enum class Appearance { System, Night, Frost }
-enum class HeaderAction { Apps, Favorites, Switch, Settings }
-enum class Sheet { Settings, Details, Error }
+enum class HeaderAction { Library, Apps, Favorites, Switch, Settings }
+enum class Sheet { Settings, Details, Error, Menu }
 enum class Action { Open, Favorite, Details, Back }
 
 data class Position(val id: String? = null, val first: Int = 0, val offset: Int = 0)
@@ -13,9 +14,19 @@ data class Cursor(
     val section: Section = Section.Apps,
     val apps: Position = Position(),
     val favorites: Position = Position(),
+    val library: Position = Position(),
+    val view: ViewSpec = ViewSpec(),
 ) {
-    val position get() = if (section == Section.Apps) apps else favorites
-    fun update(next: Position) = if (section == Section.Apps) copy(apps = next) else copy(favorites = next)
+    val position get() = when (section) {
+        Section.Apps -> apps
+        Section.Favorites -> favorites
+        Section.Library -> library
+    }
+    fun update(next: Position) = when (section) {
+        Section.Apps -> copy(apps = next)
+        Section.Favorites -> copy(favorites = next)
+        Section.Library -> copy(library = next)
+    }
 }
 
 // Owner and cursors refer to logical panes. Only the mapping to physical windows changes on swap.
@@ -44,7 +55,7 @@ data class Navigation(
 
     fun headerActions(pane: Int, dual: Boolean) = HeaderAction.entries.filter {
         when (it) {
-            HeaderAction.Apps, HeaderAction.Favorites -> !details(pane)
+            HeaderAction.Library, HeaderAction.Apps, HeaderAction.Favorites -> !details(pane)
             HeaderAction.Switch -> dual
             HeaderAction.Settings -> true
         }
@@ -56,6 +67,7 @@ data class Navigation(
         val current = header ?: when {
             details(owner) -> actions.first()
             cursors[owner].section == Section.Favorites -> HeaderAction.Favorites
+            cursors[owner].section == Section.Library -> HeaderAction.Library
             else -> HeaderAction.Apps
         }
         val index = (actions.indexOf(current) + dx).coerceIn(0, actions.lastIndex)

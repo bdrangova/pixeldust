@@ -34,4 +34,15 @@ class LaunchGateTest {
         gate.paused()
         assertNull(LaunchGate().returned())
     }
+
+    @Test fun leavingWhileCheckingAccessCannotRecordAnOpen() {
+        val gate = LaunchGate()
+        assertTrue(gate.begin("copy", preparing = true))
+        gate.paused()
+        assertNull(gate.returned())
+        assertFalse(gate.begin("another"))
+        gate.dispatched()
+        gate.paused()
+        assertEquals("copy", gate.returned())
+    }
 }
