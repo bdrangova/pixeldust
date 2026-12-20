@@ -2,11 +2,30 @@
 
 An Android launcher for the AYN Thor. The goal is to browse your library on one or two screens, play a game and return to the same selection.
 
-**M0 · Development preview**. The first build is a display diagnostic. It reports the connected displays and updates as they change. It does not replace Android Home. There is no stable release yet.
+**M1 · Development preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
 
-![Pixeldust display diagnostic on an Android 13 emulator](docs/display-check.png)
+<img src="docs/launcher.png" width="60%" alt="Apps grid on an Android 13 emulator"> <img src="docs/companion.png" width="38.75%" alt="Linked details on the companion screen">
 
-*The development app on the main screen lists both emulated displays.*
+*The Apps grid on the main screen. The second screen can follow the selection or browse independently.*
+
+## Using the launcher
+
+Tap a tile to select it. Tap it again for details and role changes. Use Open or Play to launch. Change the second screen mode and swap the two panes in Settings. Tap Switch or press the physical Select button to transfer controller focus without swapping screens. Press Up from the first row to reach the header, then Left or Right and confirm. Press Down to return to the grid. With one screen all essential controls stay in the app.
+
+| Action | Controller default | Emulator keyboard |
+| --- | --- | --- |
+| Move | D-pad | Arrow keys |
+| Open or confirm | A | Enter |
+| Back | B | Escape |
+| Favorite | X | X |
+| Details | Y | Y |
+| Apps or Favorites | L1 / R1 | Tab |
+| Settings | Start | S |
+| Transfer focus | Select | F |
+
+Settings can reverse A/B and X/Y and choose System, Night or Frost. To try Android Home, first open an app and return. Use **Settings → Choose Home app** to open Android’s picker. Return to this picker or Android’s default apps settings to choose your previous Home app.
+
+The preview is limited to installed Android activities. ROM libraries, per-title PC client links and custom themes are future milestones.
 
 ## Build and check
 
@@ -18,6 +37,7 @@ Open `apps/launcher` in Android Studio or use the repository root in a terminal.
 | --- | --- |
 | `make check` | Run workspace checks, Android unit tests, lint and the debug build |
 | `make android` | Build the debug APK in `apps/launcher/app/build/outputs/apk/debug/` |
+| `make fixture` | Build and verify two versions of an emulator-only test app, without installing them |
 | `make check-workspace` | Install the locked workspace and validate shared examples and project instructions |
 | `make check-android` | Run Android checks independently |
 
@@ -29,7 +49,7 @@ In Android Studio’s SDK Manager, install Android Emulator, Android SDK Command
 2. Run `make dual` and wait for Android to boot. Use `make single` instead for one display. Close the emulator before switching profiles.
 3. In a second terminal run `make run`. It selects the named emulator even with a physical device attached.
 
-The emulator models landscape displays of 1920 × 1080 and 1240 × 1080 at 369 dpi. The windows may sit side by side. Hardware input, rotation, Home behavior and performance still need real-device checks.
+The emulator models landscape displays of 1920 × 1080 and 1240 × 1080 at 369 dpi. The windows may sit side by side. Use the [launcher verification guide](docs/launcher-checks.md) for screen changes, launch recovery and real-device checks.
 
 ## Project layout
 

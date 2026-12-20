@@ -1,4 +1,4 @@
-package io.github.bdrangova.pixeldust
+package io.github.bdrangova.pixeldust.navigation
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

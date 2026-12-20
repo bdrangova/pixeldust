@@ -1,88 +1,201 @@
 package io.github.bdrangova.pixeldust
 
+import android.app.Presentation
+import android.app.role.RoleManager
+import android.content.*
+import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Bundle
-import android.view.Display
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import android.provider.Settings
+import android.view.*
+import android.widget.FrameLayout
+import androidx.activity.*
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import io.github.bdrangova.pixeldust.launch.target
+import io.github.bdrangova.pixeldust.library.Catalog
+import io.github.bdrangova.pixeldust.library.Entry
+import io.github.bdrangova.pixeldust.navigation.Controls
+import io.github.bdrangova.pixeldust.navigation.Session
+import io.github.bdrangova.pixeldust.storage.Preferences
+import io.github.bdrangova.pixeldust.ui.Launcher
+import kotlinx.coroutines.*
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
+    private val manager by lazy { getSystemService(DisplayManager::class.java) }
+    private var companionWindow: Presentation? = null
+    private lateinit var session: Session
+    private lateinit var controls: Controls
+    private val catalog by lazy { Catalog(applicationContext) }
+    private var scan: Job? = null
+    private var timeout: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val manager = getSystemService(DisplayManager::class.java)
-        setContent {
-            val screens by observeScreens(manager)
-            DisplayCheck(screens)
+        session = Session(Preferences(getSharedPreferences("library", MODE_PRIVATE)),
+            ::settings, ::chooseHome, ::open) { moveTaskToBack(true) }
+        controls = Controls(session)
+        onBackPressedDispatcher.addCallback(this) { session.back() }
+        setContentView(content(window, secondary = false))
+    }
+
+    private fun settings() = launchSettings(Settings.ACTION_SETTINGS)
+
+    private val homeAlias by lazy {
+        ComponentName(packageName, "${MainActivity::class.java.packageName}.Home")
+    }
+
+    private fun chooseHome() {
+        // Android alone makes the choice. The alias is disabled in the manifest.
+        packageManager.setComponentEnabledSetting(
+            homeAlias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP,
+        )
+        launchSettings(Settings.ACTION_HOME_SETTINGS)
+    }
+
+    private fun hideUnusedHomeEntry() {
+        if (packageManager.getComponentEnabledSetting(homeAlias) !=
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return
+        val roles = getSystemService(RoleManager::class.java)
+        if (!roles.isRoleAvailable(RoleManager.ROLE_HOME) || roles.isRoleHeld(RoleManager.ROLE_HOME)) return
+        packageManager.setComponentEnabledSetting(
+            homeAlias, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP,
+        )
+    }
+
+    private fun launchSettings(action: String) {
+        try {
+            startActivity(Intent(action))
+        } catch (_: ActivityNotFoundException) {
+            hideUnusedHomeEntry()
+            session.fail("Android settings are unavailable on this device.")
+        } catch (_: SecurityException) {
+            hideUnusedHomeEntry()
+            session.fail("Android blocked access to these settings.")
         }
     }
-}
 
-@Composable
-private fun observeScreens(manager: DisplayManager) = produceState(emptyList<DisplayInfo>(), manager) {
-    fun refresh() {
-        value = manager.displays.map {
-            DisplayInfo(it.displayId, it.mode.physicalWidth, it.mode.physicalHeight)
-        }.primaryFirst(Display.DEFAULT_DISPLAY)
+    private fun open(entry: Entry) {
+        fun rejected(reason: String) {
+            session.fail(reason, entry)
+        }
+        try {
+            val intent = packageManager.target(entry)
+            if (intent == null) {
+                rejected("This entry is unavailable or has changed. Reinstall the original app, then retry.")
+                return
+            }
+            startActivity(intent)
+            timeout = lifecycleScope.launch {
+                delay(4000)
+                rejected("Android did not switch to the app. Check it is enabled, then retry.")
+            }
+        } catch (_: ActivityNotFoundException) {
+            rejected("The app was removed. Reinstall it, then retry.")
+        } catch (_: SecurityException) {
+            rejected("Android blocked this entry. Check its permissions, then retry.")
+        }
     }
-    val listener = object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(id: Int) = refresh()
-        override fun onDisplayChanged(id: Int) = refresh()
-        override fun onDisplayRemoved(id: Int) = refresh()
-    }
-    manager.registerDisplayListener(listener, null)
-    refresh()
-    awaitDispose { manager.unregisterDisplayListener(listener) }
-}
 
-@Composable
-private fun DisplayCheck(screens: List<DisplayInfo>) {
-    val dark = isSystemInDarkTheme()
-    val canvas = if (dark) Color(0xFF090A25) else Color(0xFFEFEDFF)
-    val panel = if (dark) Color(0xFF1B1E50) else Color(0xFFFCFBFF)
-    val ink = if (dark) Color(0xFFF0EFFF) else Color(0xFF191843)
-    val accent = if (dark) Color(0xFF73EBFF) else Color(0xFF5943BF)
-    Box(Modifier.fillMaxSize().background(canvas).safeDrawingPadding(), Alignment.Center) {
-        Column(
-            Modifier.widthIn(max = 540.dp).verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.spark), null, Modifier.size(56.dp))
-                Column(Modifier.padding(start = 16.dp)) {
-                    Text(stringResource(R.string.build_type), color = accent, style = MaterialTheme.typography.labelMedium)
-                    Text(stringResource(R.string.app_name), color = ink, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                }
+    // Keep platform focus on the input host, even during taps. Otherwise Android
+    // uses the first D-pad event to leave touch mode and focus a random control.
+    // The logical cursor handles keys, while Compose still receives touch and semantics.
+    private fun content(host: Window, secondary: Boolean): View {
+        val root = object : FrameLayout(host.context) {
+            init {
+                isFocusableInTouchMode = true
+                defaultFocusHighlightEnabled = false
+                descendantFocusability = FOCUS_BLOCK_DESCENDANTS
             }
-            Text(stringResource(R.string.diagnostics), color = ink, style = MaterialTheme.typography.titleLarge)
-            screens.forEachIndexed { index, screen ->
-                Row(
-                    Modifier.fillMaxWidth().background(panel, MaterialTheme.shapes.medium).padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val label = if (screen.id == Display.DEFAULT_DISPLAY) stringResource(R.string.primary)
-                                else stringResource(R.string.secondary, index)
-                    Text(label, color = ink, modifier = Modifier.weight(1f))
-                    Text(stringResource(R.string.resolution, screen.width, screen.height), color = accent)
-                }
+
+            override fun onAttachedToWindow() {
+                super.onAttachedToWindow()
+                requestFocus()
             }
-            Text(stringResource(R.string.hint), color = ink, style = MaterialTheme.typography.bodyMedium)
+
+            override fun dispatchKeyEvent(event: KeyEvent) =
+                controls.handle(event) || super.dispatchKeyEvent(event)
+
+            override fun dispatchTouchEvent(event: MotionEvent) =
+                session.launching || super.dispatchTouchEvent(event)
+        }
+        root.addView(ComposeView(host.context).apply {
+            setContent { Launcher(session, host, secondary, catalog) }
+        })
+        return root
+    }
+
+    override fun onStart() {
+        super.onStart()
+        manager.registerDisplayListener(this, null)
+        syncDisplays()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideUnusedHomeEntry()
+        session.resumed()
+        scan?.cancel()
+        scan = lifecycleScope.launch {
+            val entries = withContext(Dispatchers.IO) { catalog.scan() }
+            session.replace(entries)
+        }
+    }
+
+    override fun onPause() {
+        timeout?.cancel()
+        session.paused()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        manager.unregisterDisplayListener(this)
+        companionWindow?.dismiss()
+        companionWindow = null
+        super.onStop()
+    }
+
+    override fun onDisplayAdded(id: Int) = syncDisplays()
+    override fun onDisplayRemoved(id: Int) = syncDisplays()
+    override fun onDisplayChanged(id: Int) = syncDisplays()
+
+    private fun syncDisplays() {
+        val target = manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull {
+            it.displayId != display?.displayId && it.isValid && it.state != Display.STATE_OFF
+        }
+        if (target != null && companionWindow?.display?.displayId == target.displayId &&
+            companionWindow?.isShowing == true) return
+        companionWindow?.dismiss()
+        companionWindow = null
+        if (target != null) {
+            try {
+                companionWindow = CompanionWindow(target).also { it.show() }
+            } catch (_: WindowManager.InvalidDisplayException) {
+                // A panel can disappear between enumeration and window creation.
+            }
+        }
+        session.displays(companionWindow != null)
+    }
+
+    private inner class CompanionWindow(target: Display) :
+        Presentation(this@MainActivity, target, android.R.style.Theme_Material_NoActionBar) {
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+            val activity = this@MainActivity
+            window!!.decorView.apply {
+                setViewTreeLifecycleOwner(activity)
+                setViewTreeViewModelStoreOwner(activity)
+                setViewTreeSavedStateRegistryOwner(activity)
+            }
+            setContentView(content(window!!, secondary = true))
+            setCancelable(false)
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, session::back,
+            )
         }
     }
 }
