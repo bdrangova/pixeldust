@@ -1,0 +1,6 @@
+{
+  "name": "@pixeldust/theme-contract",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": { "check": "node --test" }
+}

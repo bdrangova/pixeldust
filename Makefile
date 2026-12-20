@@ -1,0 +1,35 @@
+.PHONY: check android check-android check-workspace avd dual single run
+
+ANDROID_HOME ?= $(HOME)/Library/Android/sdk
+ifeq ($(shell uname -s),Darwin)
+JAVA_HOME ?= /Applications/Android Studio.app/Contents/jbr/Contents/Home
+export JAVA_HOME
+endif
+export ANDROID_HOME
+
+check: check-workspace check-android
+
+check-workspace:
+	pnpm install --frozen-lockfile
+	pnpm run check
+	test -s AGENTS.md && grep -Fxq '@AGENTS.md' CLAUDE.md
+	bash -n tooling/avd.sh
+	bash -n tooling/run-emulator.sh
+
+android:
+	cd apps/launcher && ./gradlew :app:assembleDebug
+
+check-android:
+	cd apps/launcher && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+
+avd:
+	./tooling/avd.sh create
+
+dual:
+	./tooling/avd.sh dual
+
+single:
+	./tooling/avd.sh single
+
+run: android
+	./tooling/run-emulator.sh

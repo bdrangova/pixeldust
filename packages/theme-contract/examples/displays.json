@@ -1,0 +1,7 @@
+{
+  "single": [{ "role": "main", "width": 1920, "height": 1080 }],
+  "dual": [
+    { "role": "main", "width": 1920, "height": 1080 },
+    { "role": "companion", "width": 1240, "height": 1080 }
+  ]
+}

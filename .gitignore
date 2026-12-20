@@ -1,0 +1,17 @@
+.DS_Store
+.idea/
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+*.keystore
+*.jks
+*.apk
+*.aab
+.env
+.env.*
+node_modules/
+dist/
+.pnpm-store/
+output/
