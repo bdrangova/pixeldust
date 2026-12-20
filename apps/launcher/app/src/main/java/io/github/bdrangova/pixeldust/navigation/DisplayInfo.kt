@@ -1,4 +1,4 @@
-package io.github.bdrangova.pixeldust
+package io.github.bdrangova.pixeldust.navigation
 
 data class DisplayInfo(val id: Int, val width: Int, val height: Int)
 

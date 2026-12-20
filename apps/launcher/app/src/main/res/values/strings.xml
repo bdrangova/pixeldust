@@ -1,9 +1,3 @@
 <resources>
     <string name="app_name">Pixeldust</string>
-    <string name="diagnostics">Display check</string>
-    <string name="primary">Main display</string>
-    <string name="secondary">Additional display %1$d</string>
-    <string name="resolution">%1$d × %2$d px</string>
-    <string name="build_type">DEVELOPMENT  /  M0</string>
-    <string name="hint">Connect or disconnect a display to refresh this list.</string>
 </resources>

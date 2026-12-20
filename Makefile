@@ -15,6 +15,7 @@ check-workspace:
 	test -s AGENTS.md && grep -Fxq '@AGENTS.md' CLAUDE.md
 	bash -n tooling/avd.sh
 	bash -n tooling/run-emulator.sh
+	bash -n tooling/fixture.sh
 
 android:
 	cd apps/launcher && ./gradlew :app:assembleDebug
@@ -33,3 +34,7 @@ single:
 
 run: android
 	./tooling/run-emulator.sh
+
+.PHONY: fixture
+fixture: android
+	./tooling/fixture.sh
