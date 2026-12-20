@@ -23,7 +23,7 @@ internal fun ColumnScope.ActionPanel(session: Session, pane: Int, sheet: Sheet?,
     val options = if (showEntry) session.entryOptions(entry) else session.options()
     val state = rememberLazyListState()
     val owner = session.nav.owner == pane
-    LaunchedEffect(session.nav.row, owner, sheet) {
+    LaunchedEffect(session.nav.row, owner, sheet, session.menus.page) {
         if (owner && session.nav.row == 0) state.scrollToItem(0)
         else if (owner) state.scrollToItem(session.nav.row + 1)
     }
@@ -36,12 +36,13 @@ internal fun ColumnScope.ActionPanel(session: Session, pane: Int, sheet: Sheet?,
                     Icon(entry, 86.dp)
                     Column {
                         Text(entry.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text(if (entry.available) entry.component else "Unavailable · Reinstall the original app",
+                        Text(entry.subtitle,
                             color = c.quiet, fontSize = 14.sp)
                     }
                 }
             } else {
                 Text(when (sheet) {
+                    Sheet.Menu -> session.menus.page?.hint.orEmpty()
                     Sheet.Error -> session.error
                     Sheet.Settings -> "D-pad moves  ·  ${session.mapping.confirm} changes a setting  ·  ${session.mapping.back} returns to the library"
                     else -> "Choose an app in the library"
@@ -54,7 +55,7 @@ internal fun ColumnScope.ActionPanel(session: Session, pane: Int, sheet: Sheet?,
                 .clickable { if (enabled) session.choose(index) }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(option.label, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text(option.value.ifEmpty { "›" }, color = c.ring, fontWeight = FontWeight.Bold)
+                Text(option.value.ifEmpty { "›" }, Modifier.widthIn(max = 210.dp), color = c.ring, fontWeight = FontWeight.Bold)
             }
         }
     }

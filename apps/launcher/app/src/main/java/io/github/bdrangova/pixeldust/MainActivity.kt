@@ -15,11 +15,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import io.github.bdrangova.pixeldust.launch.RunnerController
 import io.github.bdrangova.pixeldust.launch.target
 import io.github.bdrangova.pixeldust.library.Catalog
 import io.github.bdrangova.pixeldust.library.Entry
 import io.github.bdrangova.pixeldust.navigation.Controls
 import io.github.bdrangova.pixeldust.navigation.Session
+import io.github.bdrangova.pixeldust.sources.FolderController
 import io.github.bdrangova.pixeldust.storage.Preferences
 import io.github.bdrangova.pixeldust.ui.Launcher
 import kotlinx.coroutines.*
@@ -28,6 +30,8 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
     private val manager by lazy { getSystemService(DisplayManager::class.java) }
     private var companionWindow: Presentation? = null
     private lateinit var session: Session
+    private lateinit var folders: FolderController
+    private lateinit var runners: RunnerController
     private lateinit var controls: Controls
     private val catalog by lazy { Catalog(applicationContext) }
     private var scan: Job? = null
@@ -36,8 +40,27 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        session = Session(Preferences(getSharedPreferences("library", MODE_PRIVATE)),
+        val preferences = Preferences(
+            getSharedPreferences("library", MODE_PRIVATE),
+            getSharedPreferences("folder_index", MODE_PRIVATE),
+        )
+        session = Session(preferences,
             ::settings, ::chooseHome, ::open) { moveTaskToBack(true) }
+        session.menus.prompt = { title, value, submit ->
+            val input = android.widget.EditText(this).apply {
+                setSingleLine()
+                setText(value)
+                selectAll()
+            }
+            android.app.AlertDialog.Builder(this).setTitle(title).setView(input)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ -> submit(input.text.toString()) }.show()
+            input.requestFocus()
+        }
+        folders = FolderController(this, session)
+        runners = RunnerController(this, session) { companionWindow?.display }
+        session.menus.runner = runners::choose
+        session.menus.sources = folders::folders
         controls = Controls(session)
         onBackPressedDispatcher.addCallback(this) { session.back() }
         setContentView(content(window, secondary = false))
@@ -83,6 +106,14 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         fun rejected(reason: String) {
             session.fail(reason, entry)
         }
+        fun watchReturn() {
+            session.dispatched()
+            timeout = lifecycleScope.launch {
+                delay(4000)
+                rejected("Android did not switch to the app. Check the target display, then retry.")
+            }
+        }
+        if (entry.file != null) return runners.launch(entry, ::watchReturn)
         try {
             val intent = packageManager.target(entry)
             if (intent == null) {
@@ -90,10 +121,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
                 return
             }
             startActivity(intent)
-            timeout = lifecycleScope.launch {
-                delay(4000)
-                rejected("Android did not switch to the app. Check it is enabled, then retry.")
-            }
+            watchReturn()
         } catch (_: ActivityNotFoundException) {
             rejected("The app was removed. Reinstall it, then retry.")
         } catch (_: SecurityException) {
@@ -143,6 +171,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         scan = lifecycleScope.launch {
             val entries = withContext(Dispatchers.IO) { catalog.scan() }
             session.replace(entries)
+            folders.checkAccess()
         }
     }
 

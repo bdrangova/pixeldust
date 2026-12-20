@@ -78,12 +78,13 @@ private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boole
         val compact = maxWidth < 635.dp || LocalDensity.current.fontScale > 1.15f
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), enabled = enabled),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Brand(compact)
+            Brand(compact || session.dual)
             if (overlay || detail) {
                 val title = when (if (overlay) session.nav.sheet else null) {
+                    Sheet.Menu -> session.menus.page?.title.orEmpty()
                     Sheet.Settings -> "Settings"
                     Sheet.Error -> "Unable to open"
-                    Sheet.Details -> "App details"
+                    Sheet.Details -> if (session.active()?.file == null) "App details" else "Game details"
                     null -> "Linked details"
                 }
                 Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -98,11 +99,12 @@ private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boole
                         Spacer(Modifier.weight(1f))
                     }
                     when (action) {
+                        HeaderAction.Library -> HeaderButton(session, pane, action, "Library", primary = cursor.section == Section.Library)
                         HeaderAction.Apps -> HeaderButton(session, pane, action, "Apps", primary = cursor.section == Section.Apps)
                         HeaderAction.Favorites -> HeaderButton(session, pane, action, "Favorites", primary = cursor.section == Section.Favorites)
-                        HeaderAction.Switch -> HeaderButton(session, pane, action, if (enabled) "Select  ⇄  Switch" else "In use",
+                        HeaderAction.Switch -> HeaderButton(session, pane, action, if (!enabled) "In use" else if (compact) "Switch" else "Select  ⇄  Switch",
                             selected = pane == session.nav.owner)
-                        HeaderAction.Settings -> HeaderButton(session, pane, action, "Start  ·  Settings")
+                        HeaderAction.Settings -> HeaderButton(session, pane, action, if (compact) "Settings" else "Start  ·  Settings")
                     }
                 }
             }

@@ -2,7 +2,7 @@
 
 An Android launcher for the AYN Thor. The goal is to browse your library on one or two screens, play a game and return to the same selection.
 
-**M1 · Development preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
+**M2 · Development preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
 
 <img src="docs/launcher.png" width="60%" alt="Apps grid on an Android 13 emulator"> <img src="docs/companion.png" width="38.75%" alt="Linked details on the companion screen">
 
@@ -25,7 +25,15 @@ Tap a tile to select it. Tap it again for details and role changes. Use Open or 
 
 Settings can reverse A/B and X/Y and choose System, Night or Frost. To try Android Home, first open an app and return. Use **Settings → Choose Home app** to open Android’s picker. Return to this picker or Android’s default apps settings to choose your previous Home app.
 
-The preview is limited to installed Android activities. ROM libraries, per-title PC client links and custom themes are future milestones.
+## Library and runners
+
+- Open **Library** for all titles, games, systems, search, collections and recently opened items. Each pane remembers its filters. Use **Search & filter → Reset** to start over or save the current rules as a smart collection.
+- Open **Details → Organize** to add a title to multiple manual collections, group copies, split a group or hide an item. Use **Library → Manage hidden** to bring it back. Changing and undoing a role keeps the title’s favorite and memberships. For Android apps, **Organize → Roles & action** adds visible roles. Give an app the System role to choose a game catalog as its primary action. Details still offers Open app and access to grouped copies.
+- Choose **Library → Game folders → Add folder** and select a dedicated game folder in Android’s picker. Choose **Preview scan**, check the system mapping, then select **Import library**. A storage folder supplies files. Collections organize shortcuts without moving those files.
+- Select an imported file and use **Details → Emulator**. Pick a trusted app, then open once, remember it for this copy, or set a default for that system. A one-time choice takes priority, followed by the copy and then the system. The app checks the selected display, activity, publisher and files before opening.
+- Disconnect a folder to release its saved read permission. Grant access to the same folder and rescan to reconnect it. Missing entries retain their metadata. Use **Library → Remember opened items** to disable future history or **Clear recent items** to clear it.
+
+This preview uses Android file-opening activities. An app appearing in the list does not guarantee it understands the game format. Emulators that require private launch commands, raw filesystem paths or a specific internal core need separate integration. Recently opened items track handoffs and returns, without claiming verified play time. Direct PC game links and custom themes are later milestones.
 
 ## Build and check
 
@@ -38,6 +46,7 @@ Open `apps/launcher` in Android Studio or use the repository root in a terminal.
 | `make check` | Run workspace checks, Android unit tests, lint and the debug build |
 | `make android` | Build the debug APK in `apps/launcher/app/build/outputs/apk/debug/` |
 | `make fixture` | Build and verify two versions of an emulator-only test app, without installing them |
+| `make runner-fixture` | Build two read-only file receivers for disposable routing tests |
 | `make check-workspace` | Install the locked workspace and validate shared examples and project instructions |
 | `make check-android` | Run Android checks independently |
 
