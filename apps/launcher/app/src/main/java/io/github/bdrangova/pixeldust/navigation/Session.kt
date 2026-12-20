@@ -75,21 +75,31 @@ class Session(
         if (previous != null && previous.id != active()?.id) {
             when {
                 nav.sheet == Sheet.Details || (nav.sheet == null && nav.details(nav.owner)) ->
-                    fail("This entry left the current view. Check its availability before retrying.", previous)
+                    fail("This entry left the current view. Check its availability before retrying.",
+                        previous.takeIf { it.directory == null })
                 nav.sheet == null -> nav = nav.copy(row = 0)
             }
         }
     }
 
-    fun browse(view: ViewSpec) {
+    fun browse(view: ViewSpec, title: String? = null) {
         val i = nav.browser(nav.owner)
         show(null)
         focus(i)
         nav = nav.edit(i) {
-            it.copy(section = Section.Library, view = view,
-                library = if (view == it.view) it.library else Position())
+            it.copy(section = Section.Library, parent = it.tab, title = title, base = view).filter(view)
         }
         reconcile(null)
+        save()
+    }
+
+    fun results(section: Section, view: ViewSpec = ViewSpec(), selectId: String? = null) {
+        val i = nav.browser(nav.owner)
+        show(null)
+        focus(i)
+        nav = nav.edit(i) { it.copy(section = section).filter(view) }
+        reconcile(null)
+        if (selectId != null) items(i).find { it.id == selectId }?.let { select(i, it) }
         save()
     }
 
@@ -135,6 +145,7 @@ class Session(
     }
 
     fun play(entry: Entry) {
+        entry.directory?.let { return browse(it.view, entry.title) }
         library.shelves.catalog(entry)?.let { return browse(ViewSpec(system = it, role = Role.Game)) }
         if (library.shelves.members(entry.id).size > 1) return menus.copies(entry)
         playCopy(entry)
@@ -181,6 +192,7 @@ class Session(
     }
 
     fun toggle(entry: Entry) {
+        if (entry.directory != null) return
         val old = active()
         library.toggle(entry)
         if (old?.id == entry.id && nav.cursors[nav.browser(nav.owner)].section == Section.Favorites) {
@@ -214,12 +226,19 @@ class Session(
             mapping = mapping.copy(reverseDetails = !mapping.reverseDetails)
             prefs.save(mapping)
         },
+        Option("Game folders", library.sources.size.toString()) { menus.sources() },
+        Option("Library settings") { menus.settings() },
         Option("Android settings", run = androidSettings),
         if (offeredHome) Option("Choose Home app", "Android picker", chooseHome) else null,
         Option("Back to library") { show(null) },
     )
 
     fun details(entry: Entry) = buildList {
+        entry.directory?.let {
+            add(Option("Browse", it.description) { play(entry) })
+            add(Option("Back to library") { back() })
+            return@buildList
+        }
         val catalog = library.shelves.catalog(entry)
         val action = when {
             catalog != null -> "Browse $catalog"
@@ -236,6 +255,7 @@ class Session(
             add(Option("Open app") { playCopy(entry) })
             if (library.shelves.members(entry.id).size > 1) add(Option("Choose copy") { menus.copies(entry) })
         }
+        add(Option("Collections") { menus.collections(entry) })
         add(Option("Organize") { menus.organize(entry) })
         if (entry.file != null) add(Option("Emulator", library.choices.resolve(entry.id, entry.system)?.label ?: "Ask") {
             menus.runner(entry, false)
@@ -259,9 +279,19 @@ class Session(
         }
     }
 
-    fun entryOptions(entry: Entry?) = entry?.let(::details) ?: listOf(
-        Option("Browse Apps") { show(null); focus(0); section(0, Section.Apps) },
-    )
+    fun emptyOption(pane: Int): Option {
+        val cursor = nav.cursors[pane]
+        return when {
+            cursor.section == Section.Library -> Option("Back to " + cursor.tab.name) { results(cursor.tab, cursor.filters[cursor.tab] ?: ViewSpec()) }
+            cursor.view != ViewSpec() -> Option("Clear filters") { results(cursor.section) }
+            cursor.section == Section.Collections -> Option("New collection") { menus.createCollection() }
+            cursor.section == Section.Favorites -> Option("Browse Apps") { results(Section.Apps) }
+            cursor.section == Section.Apps -> Option("Settings") { show(Sheet.Settings) }
+            else -> Option("Game folders") { menus.sources() }
+        }
+    }
+
+    fun entryOptions(entry: Entry?) = entry?.let(::details) ?: listOf(emptyOption(nav.browser(nav.owner)))
 
     fun options(): List<Option> = when (nav.sheet) {
         Sheet.Menu -> menus.page?.options.orEmpty()
@@ -286,6 +316,8 @@ class Session(
             nav.header != null -> focus(nav.owner)
             nav.sheet == Sheet.Menu -> menus.page?.cancel?.invoke()
             nav.sheet != null -> show(null)
+            nav.details(nav.owner) -> focus(0)
+            nav.cursors[nav.owner].section == Section.Library -> section(nav.owner, nav.cursors[nav.owner].tab)
             nav.owner == 1 && dual -> focus(0)
             nav.cursors[nav.owner].section != Section.Apps -> section(nav.owner, Section.Apps)
             else -> exit()
@@ -315,19 +347,21 @@ class Session(
         }
         focus(pane)
         when (action) {
-            HeaderAction.Library -> menus.browse()
-            HeaderAction.Apps -> section(pane, Section.Apps)
-            HeaderAction.Favorites -> section(pane, Section.Favorites)
+            HeaderAction.New -> menus.createCollection()
+            HeaderAction.Search -> menus.search()
             HeaderAction.Settings -> show(Sheet.Settings)
             HeaderAction.Switch -> Unit
+            else -> section(pane, requireNotNull(action.tab))
         }
     }
 
-    fun switchSection() {
-        if (nav.sheet != null) return
+    fun switchSection(direction: Int = 1) {
+        if (launching || nav.sheet != null) return
         val i = nav.browser(nav.owner)
         focus(i)
-        section(i, if (nav.cursors[i].section == Section.Apps) Section.Favorites else Section.Apps)
+        val tabs = Section.tabs
+        val current = tabs.indexOf(nav.cursors[i].tab)
+        section(i, tabs[(current + direction + tabs.size) % tabs.size])
     }
 
     fun act(action: Action) {
@@ -341,9 +375,7 @@ class Session(
             action == Action.Favorite -> entry?.let(::toggle)
             action == Action.Open && entry?.available == true -> play(entry)
             entry != null -> show(Sheet.Details)
-            nav.cursors[nav.owner].section == Section.Favorites -> switchSection()
-            nav.cursors[nav.owner].section == Section.Library -> menus.browse()
-            else -> show(Sheet.Settings)
+            else -> emptyOption(nav.owner).run()
         }
     }
 }

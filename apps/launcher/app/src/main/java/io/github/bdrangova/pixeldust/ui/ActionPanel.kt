@@ -45,7 +45,7 @@ internal fun ColumnScope.ActionPanel(session: Session, pane: Int, sheet: Sheet?,
                     Sheet.Menu -> session.menus.page?.hint.orEmpty()
                     Sheet.Error -> session.error
                     Sheet.Settings -> "D-pad moves  ·  ${session.mapping.confirm} changes a setting  ·  ${session.mapping.back} returns to the library"
-                    else -> "Choose an app in the library"
+                    else -> "Choose a title in the library"
                 }, Modifier.padding(12.dp), color = c.quiet)
             }
         }

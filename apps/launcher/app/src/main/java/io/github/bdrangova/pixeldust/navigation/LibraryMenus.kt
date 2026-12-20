@@ -23,65 +23,88 @@ class LibraryMenus(private val session: Session, private val library: Library) {
         session.show(Sheet.Menu, if (keep && row in options.indices) row else 0)
     }
 
-    fun browse() {
-        val spec = view
-        menu("Library", "Last view · ${spec.label}", buildList {
-            if (session.nav.cursors[pane].section != Section.Library && spec != ViewSpec())
-                add(Option("Resume view", spec.label) { session.browse(spec) })
-            add(Option("All titles") { session.browse(ViewSpec()) })
-            add(Option("Search & filter", spec.query) { filters(spec) })
-            add(Option("All games") { session.browse(ViewSpec(role = Role.Game)) })
-            add(Option("Systems") {
-                menu("Systems", "Browse by platform", library.entries.map { it.system }.distinct().sorted().map {
-                    Option(it) { session.browse(ViewSpec(system = it)) }
-                }, ::browse)
-            })
-            add(Option("Collections", "${shelves.folders.size + shelves.rules.size}") { collections() })
+    fun settings() {
+        menu("Library settings", "Visibility and history", buildList {
+            add(Option("All titles") { session.browse(ViewSpec(), "All titles") })
             add(Option("Recently opened") { session.browse(ViewSpec(recent = true)) })
-            add(Option("Game folders", "${library.sources.size}") { sources() })
             add(Option("Manage hidden", "${shelves.hidden.size}") { session.browse(ViewSpec(manageHidden = true)) })
             add(Option("Remember opened items", if (shelves.tracking) "On" else "Off") {
                 library.update(shelves.copy(tracking = !shelves.tracking))
-                browse()
+                settings()
             })
             add(Option("Clear recent items") {
                 menu("Clear history?", "Remove the list of recently opened items. Favorites stay in place.",
-                    listOf(Option("Cancel", run = ::browse), Option("Clear history") {
+                    listOf(Option("Cancel", run = ::settings), Option("Clear history") {
                         library.update(shelves.copy(recent = emptyList()))
                         session.refresh()
-                        browse()
-                    }), ::browse)
+                        settings()
+                    }), ::settings)
             })
-        })
+        }) { session.show(Sheet.Settings) }
     }
 
-    private fun filters(spec: ViewSpec) {
+    fun search() = filters(view)
+
+    private fun filters(spec: ViewSpec, creating: Boolean = false) {
+        val cursor = session.nav.cursors[pane]
+        val section = if (creating) Section.Library else cursor.section
+        val directory = section == Section.Systems || section == Section.Collections
+        val base = if (section == Section.Library && !creating) cursor.base else ViewSpec()
         val platforms = listOf(null) + library.entries.map { it.system }.distinct().sorted()
         val roles = listOf(null) + Role.entries
-        val order = Order.entries
-        menu("Search & filter", spec.label, listOf(
-            Option("Search titles", spec.query.ifBlank { "Any" }) {
-                prompt("Search titles", spec.query) { filters(spec.copy(query = it.trim())) }
+        val order = if (directory) listOf(Order.Alphabetical, Order.Reverse) else Order.entries
+        fun change(next: ViewSpec) = filters(next, creating)
+        val count = library.items(section, spec).size
+        val scope = if (creating) "All titles" else cursor.scope
+        menu(if (creating) "New smart collection" else "Search & filter", "$scope  ·  $count results", buildList {
+            val query = if (base.query.isEmpty()) spec.query else spec.within
+            val label = if (directory) "Search " + section.name.lowercase() else "Search titles"
+            add(Option(label, query.ifBlank { "Any" }) {
+                prompt(label, query) {
+                    change(if (base.query.isEmpty()) spec.copy(query = it.trim()) else spec.copy(within = it.trim()))
+                }
+            })
+            if (!directory && section != Section.Games && base.role == null) add(Option("Role", spec.role?.name ?: "Any") {
+                change(spec.copy(role = roles[(roles.indexOf(spec.role) + 1) % roles.size]))
+            })
+            if (!directory && section != Section.Apps && base.system == null) add(Option("System", spec.system ?: "Any") {
+                change(spec.copy(system = platforms[(platforms.indexOf(spec.system) + 1) % platforms.size]))
+            })
+            if (!directory && section != Section.Apps && base.installed == null) {
+                add(Option("Availability", spec.installed?.let { if (it) "Available" else "Unavailable" } ?: "Any") {
+                    change(spec.copy(installed = when (spec.installed) { null -> true; true -> false; false -> null }))
+                })
+            }
+            if (!base.recent) add(Option("Sort", spec.order.name) {
+                change(spec.copy(order = order[(order.indexOf(spec.order) + 1) % order.size]))
+            })
+            if (!creating) add(Option("Show results", count.toString()) { session.results(section, spec) })
+            if (creating || section == Section.Games || (section == Section.Library && base == ViewSpec())) {
+                add(Option("Save smart collection") { name { name ->
+                    val rule = if (section == Section.Games) spec.copy(role = Role.Game) else spec
+                    library.update(shelves.copy(rules = shelves.rules + (name to rule)))
+                    showCollection(name)
+                } })
+            }
+            add(Option("Reset") { change(base) })
+        }) { if (creating) createCollection() else session.show(null) }
+    }
+
+    private fun showCollection(name: String) {
+        val card = library.items(Section.Collections).first { it.title == name }
+        session.results(Section.Collections, selectId = card.id)
+    }
+
+    fun createCollection() {
+        menu("New collection", "Manual collections hold shortcuts. Smart collections follow saved filters.", listOf(
+            Option("New manual collection") {
+                name { name ->
+                    library.update(shelves.copy(folders = shelves.folders + (name to emptySet())))
+                    showCollection(name)
+                }
             },
-            Option("Role", spec.role?.name ?: "Any") {
-                filters(spec.copy(role = roles[(roles.indexOf(spec.role) + 1) % roles.size]))
-            },
-            Option("System", spec.system ?: "Any") {
-                filters(spec.copy(system = platforms[(platforms.indexOf(spec.system) + 1) % platforms.size]))
-            },
-            Option("Availability", spec.installed?.let { if (it) "Available" else "Unavailable" } ?: "Any") {
-                filters(spec.copy(installed = when (spec.installed) { null -> true; true -> false; false -> null }))
-            },
-            Option("Sort", spec.order.name) {
-                filters(spec.copy(order = order[(spec.order.ordinal + 1) % order.size], recent = false))
-            },
-            Option("Show results", library.items(Section.Library, spec).size.toString()) { session.browse(spec) },
-            Option("Save smart collection") { name { name ->
-                library.update(shelves.copy(rules = shelves.rules + (name to spec)))
-                session.browse(spec)
-            } },
-            Option("Reset") { filters(ViewSpec()) },
-        ), ::browse)
+            Option("New smart collection") { filters(ViewSpec(), creating = true) },
+        ))
     }
 
     private fun name(create: (String) -> Unit) {
@@ -92,27 +115,24 @@ class LibraryMenus(private val session: Session, private val library: Library) {
         }
     }
 
-    private fun collections(entry: Entry? = null) {
-        menu("Collections", entry?.title ?: "Manual collections hold shortcuts. Smart collections follow saved filters.",
-            buildList {
-                if (entry != null) add(Option("New collection") {
-                    name { library.update(shelves.folder(it, entry.id)); collections(entry) }
-                }) else add(Option("New smart collection") { filters(ViewSpec()) })
-                shelves.folders.forEach { (name, ids) ->
-                    val member = entry != null && ids.any { shelves.rootId(it) == entry.id }
-                    add(Option(name, if (entry == null) "Manual" else if (member) "Remove" else "Add") {
-                        if (entry == null) session.browse(ViewSpec(folder = name))
-                        else {
-                            library.update(shelves.folder(name, entry.id))
-                            session.refresh()
-                            collections(entry)
-                        }
-                    })
+    fun collections(entry: Entry) {
+        menu("Collections", entry.title, buildList {
+            add(Option("New collection") {
+                name {
+                    library.update(shelves.folder(it, entry.id))
+                    session.refresh()
+                    collections(entry)
                 }
-                if (entry == null) shelves.rules.forEach { (name, rule) ->
-                    add(Option(name, rule.label) { session.browse(rule) })
-                }
-            }) { if (entry == null) browse() else session.show(null) }
+            })
+            shelves.folders.forEach { (name, ids) ->
+                val member = ids.any { shelves.rootId(it) == entry.id }
+                add(Option(name, if (member) "Remove" else "Add") {
+                    library.update(shelves.folder(name, entry.id))
+                    session.refresh()
+                    collections(entry)
+                })
+            }
+        })
     }
 
     private fun roles(entry: Entry) {
@@ -145,7 +165,6 @@ class LibraryMenus(private val session: Session, private val library: Library) {
         val hidden = entry.id in shelves.hidden
         val grouped = shelves.members(entry.id).size > 1
         menu("Organize", entry.title, buildList {
-            add(Option("Collections") { collections(entry) })
             add(Option(if (hidden) "Unhide" else "Hide from browsing") {
                 library.update(shelves.copy(hidden = if (hidden) shelves.hidden - entry.id else shelves.hidden + entry.id))
                 session.refresh()

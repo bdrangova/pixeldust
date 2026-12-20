@@ -13,15 +13,17 @@ class NavigationTest {
     @Test fun headerCanReachSwitchOrSettingsWithoutLosingSelection() {
         val top = dual.moveHeader(true, 0, -1)
         assertEquals(HeaderAction.Apps, top.header)
-        val favorites = top.moveHeader(true, 1, 0)
+        val favorites = top.moveHeader(true, -1, 0)
         assertEquals(HeaderAction.Favorites, favorites.header)
-        val switch = favorites.moveHeader(true, 1, 0)
+        val search = top.moveHeader(true, 1, 0)
+        assertEquals(HeaderAction.Search, search.header)
+        val switch = search.moveHeader(true, 1, 0)
         assertEquals(HeaderAction.Switch, switch.header)
         assertEquals(HeaderAction.Settings, switch.moveHeader(true, 1, 0).header)
         assertNull(switch.transfer().header)
         assertEquals(dual, switch.moveHeader(true, 0, 1))
         assertEquals(dual, switch.disconnect())
-        assertEquals(HeaderAction.Settings, favorites.moveHeader(false, 1, 0).header)
+        assertEquals(HeaderAction.Settings, search.moveHeader(false, 1, 0).header)
     }
 
     @Test fun linkedDetailsCanReturnFocusWithOnlyTheDpadAndConfirm() {

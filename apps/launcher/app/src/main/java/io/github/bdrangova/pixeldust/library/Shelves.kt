@@ -8,6 +8,7 @@ enum class Order { Alphabetical, Reverse, Recent }
 @Serializable
 data class ViewSpec(
     val query: String = "",
+    val within: String = "",
     val folder: String? = null,
     val role: Role? = null,
     val system: String? = null,
@@ -17,9 +18,11 @@ data class ViewSpec(
     val order: Order = Order.Alphabetical,
 ) {
     val label get() = listOfNotNull(
+        within.takeIf { it.isNotBlank() }?.let { "“$it”" },
         if (manageHidden) "Hidden" else null, folder, system, role?.name,
         installed?.let { if (it) "Available" else "Unavailable" },
         if (recent) "Recently opened" else null,
+        order.name.takeIf { order != Order.Alphabetical },
         query.takeIf { it.isNotBlank() }?.let { "“$it”" },
     ).joinToString(" · ").ifBlank { "All titles" }
 }
@@ -69,6 +72,7 @@ data class Shelves(
             val group = grouped.getValue(id)
             val matching = group.filter {
                 (!it.excluded || spec.manageHidden) && it.title.contains(spec.query, ignoreCase = true) &&
+                    it.title.contains(spec.within, ignoreCase = true) &&
                     (spec.system == null || it.system == spec.system)
             }
             if (matching.isEmpty()) return@mapNotNull null

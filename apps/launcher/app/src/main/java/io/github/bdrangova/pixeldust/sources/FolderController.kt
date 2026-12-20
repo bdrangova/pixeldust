@@ -6,8 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
-import io.github.bdrangova.pixeldust.library.Role
-import io.github.bdrangova.pixeldust.library.ViewSpec
+import io.github.bdrangova.pixeldust.library.Section
 import io.github.bdrangova.pixeldust.navigation.*
 import kotlinx.coroutines.*
 
@@ -92,7 +91,7 @@ class FolderController(private val host: ComponentActivity, private val session:
                     }
                 }
             }
-        }, menus::browse)
+        }) { session.show(Sheet.Settings) }
     }
 
     private fun manage(source: Source) {
@@ -167,7 +166,7 @@ class FolderController(private val host: ComponentActivity, private val session:
                     host.contentResolver.takePersistableUriPermission(source.tree.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     library.accept(source, result)
                     pending = null
-                    session.browse(ViewSpec(role = Role.Game))
+                    session.results(Section.Games)
                 } catch (_: SecurityException) {
                     pending = null
                     failure = source

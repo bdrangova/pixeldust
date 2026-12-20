@@ -31,3 +31,9 @@ The Android activity and signing identity remain the keys for M1 entries. Import
 Folder access uses the Android system picker. An accepted preview persists only the read permission. A file handoff targets one signed activity and includes read access to the selected document and its enumerated companion tracks. The scanner recognizes relative M3U, CUE and GDI references. Unsupported or incomplete sets must be checked before use.
 
 The catalog and saved views use Kotlin serialization with the Kotlin serialization compiler plugin 2.3.10 and kotlinx-serialization-json 1.10.0 (Apache 2.0). The storage format is a development format. Measure import and startup on large libraries before treating it as stable.
+
+## Tab navigation
+
+The five tabs share the same order for controller and touch input. Each logical pane stores a cursor with per-tab filters and positions. The internal Library section represents a nested result grid. Its parent controls Back and the starting point for L1/R1. The base view keeps a system or collection in scope when a search is reset. Older M2 installs read the original cursor keys until the new cursor is saved.
+
+Directory cards are derived from visible titles. They are never sent to Android or saved as favorites. The Systems tab also includes signed app entries with the System role. These retain their configured launch or browse action.

@@ -33,26 +33,26 @@ val Frost = Palette(
 val LocalPalette = staticCompositionLocalOf { Night }
 
 @Composable
-fun Modifier.ring(focused: Boolean): Modifier {
+fun Modifier.ring(focused: Boolean, compact: Boolean = false): Modifier {
     val c = LocalPalette.current
     val shape = RoundedCornerShape(15.dp)
     return this.then(if (focused) Modifier.background(c.surface, shape).border(2.dp, c.ring, shape)
-        else Modifier).padding(4.dp)
+        else Modifier).padding(if (compact) 0.dp else 4.dp)
 }
 
 @Composable
-fun Chip(label: String, onClick: () -> Unit, selected: Boolean = false, primary: Boolean = false) {
+fun Chip(label: String, onClick: () -> Unit, selected: Boolean = false, primary: Boolean = false, compact: Boolean = false) {
     val c = LocalPalette.current
     val shape = RoundedCornerShape(12.dp)
     Box(
-        Modifier.heightIn(min = 48.dp).clip(shape).clickable(onClick = onClick)
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(shape).clickable(onClick = onClick)
             .background(if (primary) c.accent else if (selected) c.raised else Color.Transparent)
             .then(if (primary) Modifier.border(1.dp, c.edge, shape) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = if (compact) 4.dp else 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (primary) c.onAccent else if (selected) c.ring else c.text,
-            fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            fontWeight = FontWeight.Bold, fontSize = if (compact) 13.sp else 14.sp)
     }
 }
 

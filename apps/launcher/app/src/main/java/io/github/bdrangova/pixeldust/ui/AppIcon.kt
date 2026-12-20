@@ -7,6 +7,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -19,12 +22,47 @@ internal val LocalCatalog = staticCompositionLocalOf<Catalog> { error("Missing l
 
 @Composable
 internal fun Icon(entry: Entry, size: Dp) {
+    entry.directory?.let { card ->
+        val c = LocalPalette.current
+        Canvas(Modifier.size(size)) {
+            val unit = this.size.minDimension / 16f
+            fun rect(x: Int, y: Int, w: Int, h: Int, color: Color) {
+                drawRect(color, Offset(unit * x, unit * y), Size(unit * w, unit * h))
+            }
+            if (card.view.system != null) {
+                rect(2, 4, 12, 7, c.accent)
+                rect(1, 5, 14, 5, c.accent)
+                rect(1, 10, 4, 2, c.accent)
+                rect(11, 10, 4, 2, c.accent)
+                rect(4, 6, 1, 3, c.onAccent)
+                rect(3, 7, 3, 1, c.onAccent)
+                rect(10, 8, 1, 1, c.onAccent)
+                rect(12, 6, 1, 1, c.onAccent)
+            } else {
+                rect(1, 3, 6, 9, c.ring)
+                rect(1, 5, 14, 8, c.ring)
+                rect(1, 7, 14, 6, c.accent)
+                if (card.view.folder == null) {
+                    rect(8, 8, 1, 4, c.onAccent)
+                    rect(7, 9, 3, 1, c.onAccent)
+                }
+            }
+        }
+        return
+    }
     if (entry.file != null) {
         val c = LocalPalette.current
-        Box(Modifier.size(size).padding(5.dp).background(c.raised, RoundedCornerShape(12.dp))
-            .border(1.dp, c.edge, RoundedCornerShape(12.dp)), Alignment.Center) {
-            Text(entry.file.main.ext.uppercase(), fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                color = if (entry.available) c.accent else c.quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val shape = RoundedCornerShape(5.dp, 12.dp, 5.dp, 5.dp)
+        val ink = if (entry.available) c.accent else c.quiet
+        Box(Modifier.size(size).padding(6.dp).background(c.surface, shape)
+            .border(1.dp, c.edge, shape), Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 5.dp)
+                .background(c.raised, RoundedCornerShape(4.dp)).padding(vertical = 5.dp), Alignment.Center) {
+                Text(entry.file.main.ext.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
+                .size(20.dp, 2.dp).background(ink))
         }
         return
     }
