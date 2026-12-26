@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         folders = FolderController(this, session)
         runners = RunnerController(this, session) { companionWindow?.display }
         session.menus.runner = runners::choose
+        session.menus.emulators = runners::emulators
         session.menus.sources = folders::folders
         controls = Controls(session)
         onBackPressedDispatcher.addCallback(this) { session.back() }
@@ -157,8 +158,21 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         return root
     }
 
+    private val packages = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_PACKAGE_REMOVED && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+            refreshCatalog()
+        }
+    }
+
     override fun onStart() {
         super.onStart()
+        registerReceiver(packages, IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }, RECEIVER_NOT_EXPORTED)
         manager.registerDisplayListener(this, null)
         syncDisplays()
     }
@@ -167,10 +181,15 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         super.onResume()
         hideUnusedHomeEntry()
         session.resumed()
+        refreshCatalog()
+    }
+
+    private fun refreshCatalog() {
         scan?.cancel()
         scan = lifecycleScope.launch {
             val entries = withContext(Dispatchers.IO) { catalog.scan() }
             session.replace(entries)
+            if (!session.launching) runners.refresh()
             folders.checkAccess()
         }
     }
@@ -182,6 +201,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
     }
 
     override fun onStop() {
+        unregisterReceiver(packages)
         manager.unregisterDisplayListener(this)
         companionWindow?.dismiss()
         companionWindow = null
