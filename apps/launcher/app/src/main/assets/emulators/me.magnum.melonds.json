@@ -1,0 +1,13 @@
+{
+  "name": "melonDS",
+  "packageName": "me.magnum.melonds",
+  "activity": "me.magnum.melonds.ui.emulator.EmulatorActivity",
+  "games": {
+    "Nintendo DS": [
+      "nds"
+    ]
+  },
+  "route": {
+    "method": "View"
+  }
+}

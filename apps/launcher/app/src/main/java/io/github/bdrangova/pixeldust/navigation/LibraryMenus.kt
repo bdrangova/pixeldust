@@ -9,6 +9,7 @@ class LibraryMenus(private val session: Session, private val library: Library) {
     var page by mutableStateOf<Menu?>(null)
         private set
     lateinit var prompt: (String, String, (String) -> Unit) -> Unit
+    lateinit var emulators: () -> Unit
     lateinit var sources: () -> Unit
     lateinit var runner: (Entry, Boolean) -> Unit
     private val shelves get() = library.shelves

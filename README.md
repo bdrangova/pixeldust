@@ -2,7 +2,7 @@
 
 An Android launcher for the AYN Thor. The goal is to browse your library on one or two screens, play a game and return to the same selection.
 
-**M2 · Development preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
+**M2.5 · Development preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
 
 <img src="docs/launcher.png" width="60%" alt="Apps grid on an Android 13 emulator"> <img src="docs/companion.png" width="38.75%" alt="Linked details on the companion screen">
 
@@ -36,7 +36,9 @@ Settings can reverse A/B and X/Y and choose System, Night or Frost. To try Andro
 - Select an imported file and use **Details → Emulator**. Pick a trusted app, then open once, remember it for this copy, or set a default for that system. A one-time choice takes priority, followed by the copy and then the system. The app checks the selected display, activity, publisher and files before opening.
 - Disconnect a folder to release its saved read permission. Grant access to the same folder and rescan to reconnect it. Missing entries retain their metadata. Use **Settings → Library settings → Remember opened items** to disable future history or **Clear recent items** to clear it.
 
-This preview uses Android file-opening activities. An app appearing in the list does not guarantee it understands the game format. Emulators that require private launch commands, raw filesystem paths or a specific internal core need separate integration. Recently opened items track handoffs and returns, without claiming verified play time. Direct PC game links and custom themes are later milestones.
+Open **Settings → Emulators** to see detected apps and the systems each profile covers. Pixeldust includes nine [emulator profiles](docs/emulator-profiles.md). Compatible installed activities appear automatically. Other Android file handlers are labeled separately. Detection alone cannot confirm game or core compatibility.
+
+Recently opened items track handoffs and returns, without claiming verified play time. Direct PC game links and custom themes are later milestones.
 
 ## Build and check
 

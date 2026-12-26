@@ -227,6 +227,7 @@ class Session(
             prefs.save(mapping)
         },
         Option("Game folders", library.sources.size.toString()) { menus.sources() },
+        Option("Emulators") { menus.emulators() },
         Option("Library settings") { menus.settings() },
         Option("Android settings", run = androidSettings),
         if (offeredHome) Option("Choose Home app", "Android picker", chooseHome) else null,
@@ -257,7 +258,7 @@ class Session(
         }
         add(Option("Collections") { menus.collections(entry) })
         add(Option("Organize") { menus.organize(entry) })
-        if (entry.file != null) add(Option("Emulator", library.choices.resolve(entry.id, entry.system)?.label ?: "Ask") {
+        if (entry.file != null) add(Option("Emulator", library.choices.resolve(entry.id, entry.system, extension = entry.file.main.ext)?.summary ?: "Ask") {
             menus.runner(entry, false)
         })
         library.shelves.previousRoles[entry.id]?.let { previous ->

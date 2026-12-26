@@ -102,3 +102,20 @@ adb -s emulator-NNNN shell 'echo PIXELDUST-B > /sdcard/Documents/PixeldustM2B/Mo
 - Edit an accepted playlist to reference a new disc while leaving the old one in place. Check Play requests a rescan without dispatching the obsolete tracks. An incomplete GDI must not be playable.
 - Give an app an additional System role and select a catalog. Verify Browse, Open app and Choose copy remain reachable after grouping. Check Manage hidden can restore an excluded item.
 - Clear recent items and restart. Keep the labels of unavailable Favorites and manual collection entries. Check unrelated recent names were removed.
+
+## Emulator profiles
+
+Use the disposable receivers and a synthetic GBA file from the previous section. Check both single and dual displays. Keep Home unchanged.
+
+1. Before importing a profile, launch the GBA file with generic alpha. Confirm its marker and **View**. Return to the same selection.
+2. Push `build/runner-fixture/alpha.json` and `beta.json` to the emulator's Documents directory. Import each through **Settings → Emulators**. Check cancel, duplicate rejection and restart persistence. The two test receivers should be detected. Remove and reinstall one while the list is visible.
+3. Try **Sample alpha → Open once**. Verify the marker and **MainUriExtra**. Remember it for that copy. For **Sample beta**, choose **mgba** and expect **RetroArch mgba**. The fixture checks the game path shape and core argument without reading the raw path.
+4. Change the system default. Check that the copy override survives and another game with a different system gets no sample profile suggestions. Remove the chosen receiver and try the saved copy. Verify a repair prompt and no automatic substitution. Reinstall, retry and remove the custom profile. Verify the stale choice needs attention.
+5. With alpha's profile removed, use **Add custom emulator** on the GBA file and choose Runner alpha. Try the VIEW URI argument `bootPath`, then the path argument `ROM_PATH`, removing the profile between attempts. Expect **UriExtra** with the correct marker and **PathExtra** respectively.
+6. Restore the original grants, preferences and display configuration. Remove the temporary receivers, JSON and synthetic game files. A receiver test only verifies intent delivery. Repeat with an approved game and emulator on the Thor before claiming actual playback.
+
+### Profile review regressions
+
+- On the dedicated AVD, leave Android’s picker open while importing `alpha.json`. Have Android reclaim the stopped launcher process using `adb -s emulator-NNNN shell am kill io.github.bdrangova.pixeldust.dev`. Verify the PID changes when you select the file. The profile should reach **Review profile** and wait for confirmation.
+- Keep Sample alpha details open while uninstalling and reinstalling its test receiver. Its status should change in place without moving the selected row. Repeat on the import preview and verify its status changes while the chosen action stays selected. A removal confirmation should stay open.
+- After importing Sample alpha, select a GBA file. Both **Sample alpha** and **Runner alpha · Android file handler** should be available. Verify the same exact activity on the confirmation page. Try each with **Open once**. Expect the same marker with **MainUriExtra** and **View** respectively.

@@ -1,0 +1,24 @@
+{
+  "name": "DuckStation",
+  "packageName": "com.github.stenzek.duckstation",
+  "activity": "com.github.stenzek.duckstation.EmulationActivity",
+  "games": {
+    "PlayStation": [
+      "chd",
+      "iso",
+      "cue",
+      "pbp",
+      "m3u"
+    ],
+    "Disc": [
+      "chd",
+      "iso",
+      "cue",
+      "m3u"
+    ]
+  },
+  "route": {
+    "method": "UriExtra",
+    "extra": "bootPath"
+  }
+}

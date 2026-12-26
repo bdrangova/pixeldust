@@ -1,0 +1,60 @@
+{
+  "name": "RetroArch 32",
+  "packageName": "com.retroarch.ra32",
+  "activity": "com.retroarch.browser.retroactivity.RetroActivityFuture",
+  "games": {
+    "Game Boy": [
+      "gb"
+    ],
+    "Game Boy Color": [
+      "gbc"
+    ],
+    "Game Boy Advance": [
+      "gba"
+    ],
+    "Nintendo 64": [
+      "n64",
+      "z64",
+      "v64"
+    ],
+    "Nintendo DS": [
+      "nds"
+    ],
+    "NES": [
+      "nes"
+    ],
+    "SNES": [
+      "sfc",
+      "smc"
+    ],
+    "Mega Drive": [
+      "md",
+      "gen"
+    ],
+    "Master System": [
+      "sms"
+    ],
+    "Game Gear": [
+      "gg"
+    ],
+    "PlayStation": [
+      "iso",
+      "chd",
+      "cue",
+      "m3u",
+      "pbp"
+    ],
+    "Dreamcast": [
+      "chd",
+      "gdi"
+    ],
+    "PSP": [
+      "iso",
+      "pbp",
+      "cso"
+    ]
+  },
+  "route": {
+    "method": "RetroArch"
+  }
+}

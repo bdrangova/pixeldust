@@ -1,0 +1,20 @@
+{
+  "name": "AetherSX2",
+  "packageName": "xyz.aethersx2.android",
+  "activity": "xyz.aethersx2.android.EmulationActivity",
+  "games": {
+    "PlayStation 2": [
+      "iso",
+      "chd",
+      "cso"
+    ],
+    "Disc": [
+      "iso",
+      "chd"
+    ]
+  },
+  "route": {
+    "method": "MainUriExtra",
+    "extra": "bootPath"
+  }
+}

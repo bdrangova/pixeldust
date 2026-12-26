@@ -1,0 +1,27 @@
+{
+  "name": "Dolphin",
+  "packageName": "org.dolphinemu.dolphinemu",
+  "activity": "org.dolphinemu.dolphinemu.ui.main.MainActivity",
+  "games": {
+    "GameCube": [
+      "iso",
+      "gcm",
+      "rvz"
+    ],
+    "Wii": [
+      "iso",
+      "wbfs",
+      "rvz"
+    ],
+    "GameCube / Wii": [
+      "rvz"
+    ],
+    "Disc": [
+      "iso"
+    ]
+  },
+  "route": {
+    "method": "MainUriExtra",
+    "extra": "AutoStartFile"
+  }
+}
