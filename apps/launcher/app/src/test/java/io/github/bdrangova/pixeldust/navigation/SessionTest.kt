@@ -374,7 +374,7 @@ class SessionTest {
     }
 }
 
-private class MemoryStore : SessionStore {
+internal class MemoryStore : SessionStore {
     private var shelves = Shelves()
     private var choices = Choices()
     private val sources = mutableMapOf<String, Source>()

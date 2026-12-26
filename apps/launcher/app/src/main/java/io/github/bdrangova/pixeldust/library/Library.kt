@@ -8,7 +8,13 @@ import io.github.bdrangova.pixeldust.sources.Source
 import io.github.bdrangova.pixeldust.sources.Preview
 import kotlinx.serialization.Serializable
 
-enum class Section { Apps, Favorites, Library }
+enum class Section {
+    Apps, Favorites, Library, Games, Systems, Collections;
+
+    companion object {
+        val tabs = listOf(Games, Systems, Collections, Favorites, Apps)
+    }
+}
 @Serializable enum class Role { App, Game, System, Utility }
 
 data class Entry(
@@ -22,11 +28,12 @@ data class Entry(
     val runner: Runner? = null,
     val excluded: Boolean = false,
     val lastSource: String? = null,
+    val directory: Directory? = null,
 ) {
     val component get() = id.substringBefore('@')
     val iconKey get() = id to revision
     val system get() = file?.system ?: "Android"
-    val subtitle get() = if (file == null) {
+    val subtitle get() = directory?.description ?: if (file == null) {
         if (available) component else "Unavailable · Reinstall the original app"
     } else listOfNotNull(system, source, file.main.path,
         if (!available) "Unavailable · Check folder and tracks" else null).joinToString(" · ")
@@ -85,9 +92,25 @@ class Library(private val store: LibraryStore) {
     private val visible by derivedStateOf {
         shelves.browse(entries, ViewSpec())
     }
-    fun items(section: Section, view: ViewSpec = ViewSpec()) =
-        if (section == Section.Library) shelves.browse(entries, view)
-        else collection(visible, favorites, section)
+    private val systems by derivedStateOf {
+        val clients = visible.filter { it.file == null && Role.System in shelves.roles(it) }
+        (shelves.systems(entries) + clients).sortedBy { it.title.lowercase() }
+    }
+    private val collections by derivedStateOf { shelves.collections(entries) }
+
+    fun items(section: Section, view: ViewSpec = ViewSpec()): List<Entry> {
+        if (section == Section.Systems || section == Section.Collections) {
+            val cards = if (section == Section.Systems) systems else collections
+            val matches = cards.filter { it.title.contains(view.query, ignoreCase = true) }
+            return if (view.order == Order.Reverse) matches.reversed() else matches
+        }
+        val spec = if (section == Section.Games) view.copy(role = Role.Game) else view
+        val results = if (spec == ViewSpec()) visible else shelves.browse(entries, spec)
+        return when (section) {
+            Section.Apps, Section.Favorites -> collection(results, favorites, section)
+            else -> results
+        }
+    }
 
     fun replace(found: List<Entry>) {
         store.refreshTitles(found.filter { it.id in starred || it.id in shelves.recent })

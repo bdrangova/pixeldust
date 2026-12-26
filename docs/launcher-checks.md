@@ -54,9 +54,27 @@ Open a fixture entry’s details, background the launcher, uninstall the fixture
 ## M2 upgrade and collections
 
 1. On M1, star an installed app, mark it as Game, and keep an unavailable favorite on the other pane. Record both positions in Independent mode. Install M2 in place, reopen and cold start. Compare the selections, roles and stars.
-2. In Details, add one game to two manual collections. Change and undo its role, including inside the All games filter. Press confirm after Undo and check the focused action remains valid.
+2. In Details, add one game to two manual collections. Change and undo its role, including on the Games tab. Press confirm after Undo and check the focused action remains valid.
 3. Save a partial title search with a role filter as a smart collection. Swap screens, disconnect the companion, and restart. Check the query and result. Hide the title and restore it from Manage hidden.
 4. Open an app twice. Verify one recent tile. Disable history and clear it. A later handoff should leave recent items empty.
+
+## Five tabs and sample library
+
+Use a disposable emulator with an empty library. The generator creates text markers in a new directory and refuses to reuse one. The markers exercise indexing only. They contain no games, artwork or save data.
+
+```sh
+sample=$(mktemp -d)
+python3 tooling/sample-library.py "$sample/PixelSamples"
+adb -s emulator-NNNN push "$sample/PixelSamples" /sdcard/Documents/
+```
+
+1. On the preceding build record Apps and Favorites selections. Upgrade in place. Check selection and stars. Starting at Apps, R1 should visit Games, Systems, Collections, Favorites and Apps. L1 should reverse the sequence. Start a menu and confirm both buttons leave it open.
+2. Open Settings → Game folders → Add folder. Choose PixelSamples, preview and import. Expect 52 titles across seven systems, one unsupported note, and one unavailable title (Lost Track). Blue Horizon should appear once, with its playlist and both track sets.
+3. Favorite only the GBA copy of Afterglow. Add both copies to a manual collection using Details → Collections. Check one star, two distinct entries, and a count of two. Remove a member and check the count updates. Use Collections → + New to create an empty collection and check its instructions.
+4. Open Systems → Disc and return. Search Games for Rally. Expect four results. Save as a smart collection and search within it for Drift. Reset the search, show results and check all four return. Back should restore the selected card. Press L1 or R1 inside a card and check navigation starts from its parent tab.
+5. From Weekend choose the SFC copy of Afterglow. With the alpha test receiver below, use Open once and verify `PIXELDUST-SFC-01`. Back should return to that copy. The GBA copy should instead show `PIXELDUST-GBA-01`.
+6. Assign a safe app the System role. Check its icon and action in Systems. Choose a catalog, verify Browse opens that platform, and check Details still offers Open app. Undo the role change.
+7. Scroll Games to a later row and switch away and back. Restart with different views on each pane. Check both selections, filters and scroll. Repeat with the companion disconnected. Verify all five tab names and Settings on the compact display, including Collections. Restore the original emulator state and revoke the test folder grant when done.
 
 ## M2 file routing
 

@@ -17,7 +17,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
 import io.github.bdrangova.pixeldust.library.Catalog
-import io.github.bdrangova.pixeldust.library.Section
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import io.github.bdrangova.pixeldust.navigation.Appearance
 import io.github.bdrangova.pixeldust.navigation.HeaderAction
 import io.github.bdrangova.pixeldust.navigation.Session
@@ -75,16 +78,18 @@ private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boole
     val cursor = session.nav.cursors[pane]
     val detail = session.nav.details(pane)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth < 635.dp || LocalDensity.current.fontScale > 1.15f
+        val compact = maxWidth < 790.dp * LocalDensity.current.fontScale
+        val shortLabels = maxWidth < 900.dp * LocalDensity.current.fontScale
+        val iconOnly = compact || session.dual || shortLabels
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), enabled = enabled),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Brand(compact || session.dual)
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 4.dp)) {
+            if (overlay || detail || !compact) Brand(iconOnly)
             if (overlay || detail) {
                 val title = when (if (overlay) session.nav.sheet else null) {
                     Sheet.Menu -> session.menus.page?.title.orEmpty()
                     Sheet.Settings -> "Settings"
                     Sheet.Error -> "Unable to open"
-                    Sheet.Details -> if (session.active()?.file == null) "App details" else "Game details"
+                    Sheet.Details -> "Details"
                     null -> "Linked details"
                 }
                 Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -95,17 +100,26 @@ private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boole
             } else {
                 val actions = session.nav.headerActions(pane, session.dual)
                 actions.forEach { action ->
-                    if (action == HeaderAction.Switch || (action == HeaderAction.Settings && !session.dual)) {
+                    if (action == HeaderAction.Search || (detail && action == HeaderAction.Switch)) {
                         Spacer(Modifier.weight(1f))
                     }
-                    when (action) {
-                        HeaderAction.Library -> HeaderButton(session, pane, action, "Library", primary = cursor.section == Section.Library)
-                        HeaderAction.Apps -> HeaderButton(session, pane, action, "Apps", primary = cursor.section == Section.Apps)
-                        HeaderAction.Favorites -> HeaderButton(session, pane, action, "Favorites", primary = cursor.section == Section.Favorites)
-                        HeaderAction.Switch -> HeaderButton(session, pane, action, if (!enabled) "In use" else if (compact) "Switch" else "Select  ⇄  Switch",
-                            selected = pane == session.nav.owner)
-                        HeaderAction.Settings -> HeaderButton(session, pane, action, if (compact) "Settings" else "Start  ·  Settings")
+                    val label = when (action) {
+                        HeaderAction.New -> "+ New"
+                        HeaderAction.Switch -> when {
+                            !enabled -> "In use"
+                            compact -> "⇄"
+                            shortLabels -> "Switch"
+                            else -> "Select  ⇄  Switch"
+                        }
+                        HeaderAction.Settings -> when {
+                            compact -> "⚙"
+                            shortLabels -> "Settings"
+                            else -> "Start  ·  Settings"
+                        }
+                        else -> action.name
                     }
+                    HeaderButton(session, pane, action, label, compact, primary = cursor.tab == action.tab,
+                        selected = action == HeaderAction.Switch && pane == session.nav.owner)
                 }
             }
         }
@@ -115,13 +129,27 @@ private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boole
 
 @Composable
 private fun HeaderButton(
-    session: Session, pane: Int, action: HeaderAction, label: String,
+    session: Session, pane: Int, action: HeaderAction, label: String, compact: Boolean,
     primary: Boolean = false, selected: Boolean = false,
 ) {
     val focused = session.nav.owner == pane && session.nav.header == action
     val bringIntoView = remember { BringIntoViewRequester() }
-    LaunchedEffect(focused) { if (focused) bringIntoView.bringIntoView() }
-    Box(Modifier.bringIntoViewRequester(bringIntoView).ring(focused)) {
-        Chip(label, { session.headerAction(pane, action) }, selected, primary)
+    LaunchedEffect(focused, primary, session.nav.header) {
+        if (focused || (primary && session.nav.header == null)) bringIntoView.bringIntoView()
+    }
+    Box(Modifier.bringIntoViewRequester(bringIntoView).ring(focused, compact)) {
+        val click = { session.headerAction(pane, action) }
+        if (action == HeaderAction.Search) {
+            val ink = LocalPalette.current.text
+            Canvas(Modifier.size(48.dp).semantics { contentDescription = "Search & filter" }.clickable(onClick = click)) {
+                drawCircle(ink, 7.dp.toPx(), center - Offset(2.dp.toPx(), 2.dp.toPx()),
+                    style = Stroke(2.dp.toPx()))
+                drawLine(ink, center * 1.12f, center * 1.4f, 2.dp.toPx())
+            }
+        } else {
+            Box(Modifier.semantics { contentDescription = action.name }) {
+                Chip(label, click, selected, primary, compact)
+            }
+        }
     }
 }

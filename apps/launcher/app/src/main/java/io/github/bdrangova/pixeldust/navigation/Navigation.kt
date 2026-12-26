@@ -2,31 +2,36 @@ package io.github.bdrangova.pixeldust.navigation
 
 import io.github.bdrangova.pixeldust.library.Section
 import io.github.bdrangova.pixeldust.library.ViewSpec
+import kotlinx.serialization.Serializable
 
 enum class Mode { Linked, Independent }
 enum class Appearance { System, Night, Frost }
-enum class HeaderAction { Library, Apps, Favorites, Switch, Settings }
+enum class HeaderAction(val tab: Section? = null) {
+    Games(Section.Games), Systems(Section.Systems), Collections(Section.Collections),
+    Favorites(Section.Favorites), Apps(Section.Apps), New, Search, Switch, Settings,
+}
 enum class Sheet { Settings, Details, Error, Menu }
 enum class Action { Open, Favorite, Details, Back }
 
+@Serializable
 data class Position(val id: String? = null, val first: Int = 0, val offset: Int = 0)
+
+@Serializable
 data class Cursor(
     val section: Section = Section.Apps,
-    val apps: Position = Position(),
-    val favorites: Position = Position(),
-    val library: Position = Position(),
-    val view: ViewSpec = ViewSpec(),
+    val positions: Map<Section, Position> = emptyMap(),
+    val filters: Map<Section, ViewSpec> = emptyMap(),
+    val parent: Section = Section.Games,
+    val title: String? = null,
+    val base: ViewSpec = ViewSpec(),
 ) {
-    val position get() = when (section) {
-        Section.Apps -> apps
-        Section.Favorites -> favorites
-        Section.Library -> library
-    }
-    fun update(next: Position) = when (section) {
-        Section.Apps -> copy(apps = next)
-        Section.Favorites -> copy(favorites = next)
-        Section.Library -> copy(library = next)
-    }
+    val tab get() = if (section == Section.Library) parent else section
+    val scope get() = if (section == Section.Library) title ?: base.label else section.name
+    val position get() = positions[section] ?: Position()
+    val view get() = filters[section] ?: ViewSpec()
+    fun update(next: Position) = copy(positions = positions + (section to next))
+    fun filter(spec: ViewSpec): Cursor = if (view == spec) this
+        else copy(filters = filters + (section to spec)).update(Position())
 }
 
 // Owner and cursors refer to logical panes. Only the mapping to physical windows changes on swap.
@@ -55,21 +60,17 @@ data class Navigation(
 
     fun headerActions(pane: Int, dual: Boolean) = HeaderAction.entries.filter {
         when (it) {
-            HeaderAction.Library, HeaderAction.Apps, HeaderAction.Favorites -> !details(pane)
-            HeaderAction.Switch -> dual
             HeaderAction.Settings -> true
+            HeaderAction.Switch -> dual
+            HeaderAction.New -> !details(pane) && cursors[pane].section == Section.Collections
+            else -> !details(pane)
         }
     }
 
     fun moveHeader(dual: Boolean, dx: Int, dy: Int): Navigation {
         if (sheet != null || dy > 0) return copy(header = null)
         val actions = headerActions(owner, dual)
-        val current = header ?: when {
-            details(owner) -> actions.first()
-            cursors[owner].section == Section.Favorites -> HeaderAction.Favorites
-            cursors[owner].section == Section.Library -> HeaderAction.Library
-            else -> HeaderAction.Apps
-        }
+        val current = header ?: actions.firstOrNull { it.tab == cursors[owner].tab } ?: actions.first()
         val index = (actions.indexOf(current) + dx).coerceIn(0, actions.lastIndex)
         return copy(header = actions[index])
     }

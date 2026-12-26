@@ -19,7 +19,7 @@ Tap a tile to select it. Tap it again for details and role changes. Use Open or 
 | Back | B | Escape |
 | Favorite | X | X |
 | Details | Y | Y |
-| Apps or Favorites | L1 / R1 | Tab |
+| Previous / next tab | L1 / R1 | Shift+Tab / Tab |
 | Settings | Start | S |
 | Transfer focus | Select | F |
 
@@ -27,11 +27,14 @@ Settings can reverse A/B and X/Y and choose System, Night or Frost. To try Andro
 
 ## Library and runners
 
-- Open **Library** for all titles, games, systems, search, collections and recently opened items. Each pane remembers its filters. Use **Search & filter → Reset** to start over or save the current rules as a smart collection.
-- Open **Details → Organize** to add a title to multiple manual collections, group copies, split a group or hide an item. Use **Library → Manage hidden** to bring it back. Changing and undoing a role keeps the title’s favorite and memberships. For Android apps, **Organize → Roles & action** adds visible roles. Give an app the System role to choose a game catalog as its primary action. Details still offers Open app and access to grouped copies.
-- Choose **Library → Game folders → Add folder** and select a dedicated game folder in Android’s picker. Choose **Preview scan**, check the system mapping, then select **Import library**. A storage folder supplies files. Collections organize shortcuts without moving those files.
+- Use **Games → Systems → Collections → Favorites → Apps**. Press R1 to move right or L1 to move left, wrapping at either end. Tap a tab to jump to it. Each pane remembers its selection, scroll and filters per tab.
+- **Games** includes imported titles and Android entries with the Game role. Open **Systems** to browse games by platform. **Apps** includes installed Android launchers, including Android games. Select a system or collection and press A, or tap its card. Back returns to that card.
+- Choose **Collections → + New** to create a manual or smart collection. Use **Details → Collections** on any title to add or remove a shortcut. Smart collections follow saved filters. For example, search Games for “Rally” and choose **Save smart collection** to follow every matching game.
+- The magnifying glass searches the current view. Choose **Show results** to apply changes or **Reset → Show results** to clear them. In Systems and Collections it searches card names. Inside a card it narrows that card’s contents. Find **All titles** and **Recently opened** under **Settings → Library settings**.
+- Open **Details → Organize** to group copies, split a group or hide an item. Use **Settings → Library settings → Manage hidden** to bring it back. Changing and undoing a role keeps the title’s favorite and memberships. For Android apps, **Organize → Roles & action** adds visible roles. Give an app the System role to choose a game catalog as its primary action. Details still offers Open app and access to grouped copies.
+- Choose **Settings → Game folders → Add folder** and select a dedicated game folder in Android’s picker. Choose **Preview scan**, check the system mapping, then select **Import library**. A storage folder supplies files. Collections organize shortcuts without moving those files.
 - Select an imported file and use **Details → Emulator**. Pick a trusted app, then open once, remember it for this copy, or set a default for that system. A one-time choice takes priority, followed by the copy and then the system. The app checks the selected display, activity, publisher and files before opening.
-- Disconnect a folder to release its saved read permission. Grant access to the same folder and rescan to reconnect it. Missing entries retain their metadata. Use **Library → Remember opened items** to disable future history or **Clear recent items** to clear it.
+- Disconnect a folder to release its saved read permission. Grant access to the same folder and rescan to reconnect it. Missing entries retain their metadata. Use **Settings → Library settings → Remember opened items** to disable future history or **Clear recent items** to clear it.
 
 This preview uses Android file-opening activities. An app appearing in the list does not guarantee it understands the game format. Emulators that require private launch commands, raw filesystem paths or a specific internal core need separate integration. Recently opened items track handoffs and returns, without claiming verified play time. Direct PC game links and custom themes are later milestones.
 

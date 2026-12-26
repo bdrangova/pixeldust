@@ -37,17 +37,30 @@ class Preferences(
         prefs.getString(key, null), prefs.getInt("$key-index", 0), prefs.getInt("$key-offset", 0),
     )
 
+    private fun legacyCursor(i: Int): Cursor {
+        val section = Section.valueOf(prefs.getString("section$i", null) ?: Section.entries[i].name)
+        val view = read<ViewSpec>("view$i") ?: ViewSpec()
+        // Keep a saved folder scoped even after resetting a search inside it.
+        val parent = when {
+            view.folder != null -> Section.Collections
+            view.system != null -> Section.Systems
+            else -> Section.Games
+        }
+        return Cursor(
+            section = section,
+            positions = mapOf(Section.Apps to readPosition("apps$i"),
+                Section.Favorites to readPosition("favorites$i"), Section.Library to readPosition("library$i")),
+            filters = mapOf(Section.Library to view),
+            parent = parent,
+            base = ViewSpec(folder = view.folder, manageHidden = view.manageHidden, recent = view.recent),
+        )
+    }
+
     override fun navigation() = Navigation(
         mode = Mode.valueOf(prefs.getString("mode", null) ?: Mode.Linked.name),
         swapped = prefs.getBoolean("swapped", false),
         owner = prefs.getInt("owner", 0),
-        cursors = List(2) { i ->
-            Cursor(
-                Section.valueOf(prefs.getString("section$i", null) ?: Section.entries[i].name),
-                readPosition("apps$i"), readPosition("favorites$i"), readPosition("library$i"),
-                read<ViewSpec>("view$i") ?: ViewSpec(),
-            )
-        },
+        cursors = List(2) { i -> read<Cursor>("cursor$i") ?: legacyCursor(i) },
     )
 
     override fun save(nav: Navigation) = prefs.edit {
@@ -55,18 +68,8 @@ class Preferences(
         putBoolean("swapped", nav.swapped)
         putInt("owner", nav.owner)
         nav.cursors.forEachIndexed { index, cursor ->
-            putString("section$index", cursor.section.name)
-            writePosition("library$index", cursor.library)
-            putString("view$index", Json.encodeToString(cursor.view))
-            writePosition("apps$index", cursor.apps)
-            writePosition("favorites$index", cursor.favorites)
+            putString("cursor$index", Json.encodeToString(cursor))
         }
-    }
-
-    private fun SharedPreferences.Editor.writePosition(key: String, p: Position) {
-        putString(key, p.id)
-        putInt("$key-index", p.first)
-        putInt("$key-offset", p.offset)
     }
 
     override fun mapping() = Mapping(prefs.getBoolean("reverseConfirm", false), prefs.getBoolean("reverseDetails", false))
