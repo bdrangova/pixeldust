@@ -178,7 +178,7 @@ class LibraryMenus(private val session: Session, private val library: Library) {
                         session.refresh()
                     } }) { organize(entry) }
             })
-            if (entry.file == null) add(Option("Roles & action") { roles(entry) })
+            if (entry.androidApp) add(Option("Roles & action") { roles(entry) })
             if (grouped) add(Option("Split copies") {
                 library.update(shelves.split(entry.id))
                 session.refresh()

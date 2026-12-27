@@ -142,7 +142,7 @@ internal class ProfileMenus(
     fun addFromGame(entry: Entry, back: () -> Unit) {
         val file = requireNotNull(entry.file)
         val known = profiles.map { it.packageName }.toSet()
-        val apps = library.entries.filter { it.available && it.file == null && it.component.substringBefore('/') !in known }
+        val apps = library.entries.filter { it.available && it.androidApp && it.component.substringBefore('/') !in known }
         menus.menu("Add custom emulator",
             "Use an installed app’s launcher activity for ${file.system} (.${file.main.ext}). For other activities use Settings → Emulators → Import profile.",
             listOf(Option("Cancel", run = back)) + apps.map { app ->

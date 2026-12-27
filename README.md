@@ -2,7 +2,7 @@
 
 An Android launcher for the AYN Thor. The goal is to browse your library on one or two screens, play a game and return to the same selection.
 
-**M2.5 · Development preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
+**M3 · GameNative development preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
 
 <img src="docs/launcher.png" width="60%" alt="Apps grid on an Android 13 emulator"> <img src="docs/companion.png" width="38.75%" alt="Linked details on the companion screen">
 
@@ -38,7 +38,16 @@ Settings can reverse A/B and X/Y and choose System, Night or Frost. To try Andro
 
 Open **Settings → Emulators** to see detected apps and the systems each profile covers. Pixeldust includes nine [emulator profiles](docs/emulator-profiles.md). Compatible installed activities appear automatically. Other Android file handlers are labeled separately. Detection alone cannot confirm game or core compatibility.
 
-Recently opened items track handoffs and returns, without claiming verified play time. Direct PC game links and custom themes are later milestones.
+Recently opened items track handoffs and returns, without claiming verified play time. Custom themes are a later milestone.
+
+## Linking Steam games with GameNative
+
+1. Set up a game in GameNative first. Open **Settings → GameNative** in Pixeldust to check the detected client version and whether it accepts game requests.
+2. Choose **Systems → GameNative → Link Steam game**. Enter the title and either its numeric Steam app ID or its Steam store URL. Check the ID before choosing **Save link** or **Save and test launch**. Use **+ Link** for additional games.
+3. Find the game in **Games** or **Systems → GameNative**. Press X to star it, then A in **Favorites** to request that game. **Open GameNative** opens the client separately.
+4. Use **Settings → GameNative** and choose a linked title to rename, test or remove the shortcut. Removal leaves the game and saves in GameNative.
+
+Pixeldust detects the client automatically. You add game links manually. A linked game indicates a saved shortcut. GameNative manages the installed library, account, configuration and save sync. If the client becomes unavailable or its publisher changes, Pixeldust keeps your links and offers repair. Only confirm a publisher change for an installation you trust.
 
 ## Build and check
 
@@ -52,6 +61,7 @@ Open `apps/launcher` in Android Studio or use the repository root in a terminal.
 | `make android` | Build the debug APK in `apps/launcher/app/build/outputs/apk/debug/` |
 | `make fixture` | Build and verify two versions of an emulator-only test app, without installing them |
 | `make runner-fixture` | Build two read-only file receivers for disposable routing tests |
+| `make gamenative-fixture` | Build and verify an isolated test launcher and Steam request receiver for the AVD |
 | `make check-workspace` | Install the locked workspace and validate shared examples and project instructions |
 | `make check-android` | Run Android checks independently |
 

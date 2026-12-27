@@ -17,6 +17,7 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.bdrangova.pixeldust.launch.RunnerController
 import io.github.bdrangova.pixeldust.launch.target
+import io.github.bdrangova.pixeldust.launch.gameNativeTarget
 import io.github.bdrangova.pixeldust.library.Catalog
 import io.github.bdrangova.pixeldust.library.Entry
 import io.github.bdrangova.pixeldust.navigation.Controls
@@ -116,9 +117,11 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         }
         if (entry.file != null) return runners.launch(entry, ::watchReturn)
         try {
-            val intent = packageManager.target(entry)
+            val intent = if (entry.steam != null) packageManager.gameNativeTarget(entry.steam)
+                else packageManager.target(entry)
             if (intent == null) {
-                rejected("This entry is unavailable or has changed. Reinstall the original app, then retry.")
+                rejected(if (entry.steam != null) "GameNative changed or cannot open this title. Check Settings → GameNative."
+                    else "This entry is unavailable or has changed. Reinstall the original app, then retry.")
                 return
             }
             startActivity(intent)

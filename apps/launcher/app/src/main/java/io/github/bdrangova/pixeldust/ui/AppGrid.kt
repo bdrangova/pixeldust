@@ -51,6 +51,8 @@ internal fun ColumnScope.AppGrid(session: Session, pane: Int, enabled: Boolean) 
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val (title, hint) = when {
                     !session.loaded -> "Finding apps…" to ""
+                    cursor.inGameNative && cursor.view == cursor.base ->
+                        "GameNative" to "Link a game using its Steam app ID or store URL."
                     cursor.section == Section.Library && cursor.view.folder != null && cursor.view == cursor.base ->
                         "Empty collection" to "Select a title, then choose Details → Collections to add it here."
                     cursor.view != ViewSpec() -> "No matches" to "Use Search to adjust the filters."
