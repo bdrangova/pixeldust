@@ -18,10 +18,23 @@ import io.github.bdrangova.pixeldust.library.Entry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+internal val LocalArt = staticCompositionLocalOf<io.github.bdrangova.pixeldust.art.Artwork?> { null }
 internal val LocalCatalog = staticCompositionLocalOf<Catalog> { error("Missing launcher catalog") }
 
 @Composable
 internal fun Icon(entry: Entry, size: Dp) {
+    val art = LocalArt.current
+    if (art != null) {
+        val cover = key(entry.id, art.revision) {
+            produceState<android.graphics.Bitmap?>(null) {
+                value = withContext(Dispatchers.IO) { runCatching { art.load(entry.id) }.getOrNull() }
+            }
+        }
+        cover.value?.let {
+            Image(it.asImageBitmap(), "Cover for ${entry.title}", Modifier.size(size).artBackdrop(it))
+            return
+        }
+    }
     entry.directory?.let { card ->
         val c = LocalPalette.current
         Canvas(Modifier.size(size)) {

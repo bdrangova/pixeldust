@@ -43,7 +43,7 @@ fun Launcher(session: Session, window: Window, secondary: Boolean, catalog: Cata
     val pane = session.nav.pane(secondary, session.dual)
     val owner = session.nav.owner == pane
     val sheet = session.nav.sheet
-    CompositionLocalProvider(LocalCatalog provides catalog, LocalPalette provides c, LocalContentColor provides c.text) {
+    CompositionLocalProvider(LocalArt provides session.artwork, LocalCatalog provides catalog, LocalPalette provides c, LocalContentColor provides c.text) {
         key(pane) {
             val enabled = owner || sheet == null
             Column(

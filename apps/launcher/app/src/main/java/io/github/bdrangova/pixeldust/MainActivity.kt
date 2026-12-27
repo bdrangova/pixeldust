@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
                 .setPositiveButton(android.R.string.ok) { _, _ -> submit(input.text.toString()) }.show()
             input.requestFocus()
         }
+        session.artwork = io.github.bdrangova.pixeldust.art.Artwork(this, session, savedInstanceState?.getString("artTarget"))
         folders = FolderController(this, session)
         runners = RunnerController(this, session) { companionWindow?.display }
         session.menus.runner = runners::choose
@@ -168,6 +169,11 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("artTarget", session.artwork?.picking)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onStart() {
         super.onStart()
         registerReceiver(packages, IntentFilter().apply {
@@ -192,6 +198,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         scan = lifecycleScope.launch {
             val entries = withContext(Dispatchers.IO) { catalog.scan() }
             session.replace(entries)
+            session.artwork?.deliverImage()
             if (!session.launching) runners.refresh()
             folders.checkAccess()
         }

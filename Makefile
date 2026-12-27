@@ -18,6 +18,7 @@ check-workspace:
 	bash -n tooling/fixture.sh
 	bash -n tooling/runner-fixture.sh
 	bash -n tooling/gamenative-fixture.sh
+	bash -n tooling/art-fixture.sh
 
 android:
 	cd apps/launcher && ./gradlew :app:assembleDebug
@@ -48,3 +49,7 @@ runner-fixture: android
 .PHONY: gamenative-fixture
 gamenative-fixture:
 	./tooling/gamenative-fixture.sh
+
+.PHONY: art-fixture
+art-fixture:
+	bash tooling/art-fixture.sh

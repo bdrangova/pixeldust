@@ -13,7 +13,9 @@ import io.github.bdrangova.pixeldust.library.Section
 import io.github.bdrangova.pixeldust.library.ViewSpec
 import io.github.bdrangova.pixeldust.library.selection
 
-data class Option(val label: String, val value: String = "", val run: () -> Unit)
+data class Option(val label: String, val value: String = "", val run: () -> Unit) {
+    internal var thumbnail: (suspend () -> android.graphics.Bitmap)? = null
+}
 
 class Session(
     private val prefs: SessionStore,
@@ -29,6 +31,7 @@ class Session(
     var appearance by mutableStateOf(prefs.appearance())
         private set
     val library = Library(prefs)
+    internal var artwork: io.github.bdrangova.pixeldust.art.Artwork? = null
     val menus = LibraryMenus(this, library)
     internal val gameNative = SteamMenus(this, false)
     internal val gameHub = SteamMenus(this, true)
@@ -274,6 +277,7 @@ class Session(
         Option(GAME_HUB, library.gameHubApp?.gameHub?.version ?: "Setup") { gameHub.show() },
         Option(GAME_NATIVE, library.gameNativeApp?.gameNative?.version ?: "Setup") { gameNative.show() },
         Option("Emulators") { menus.emulators() },
+        artwork?.let { Option("Artwork", "SteamGridDB") { it.settings() } },
         Option("Library settings") { menus.settings() },
         Option("Android settings", run = androidSettings),
         if (offeredHome) Option("Choose Home app", "Android picker", chooseHome) else null,
@@ -305,6 +309,7 @@ class Session(
             add(Option("Browse", it.description) { play(entry) })
             if (it.kind == "System" && it.view.system == GAME_HUB) add(Option("Manage GameHub") { gameHub.show() })
             if (entry.isGameNativeCatalog()) add(Option("Manage GameNative") { gameNative.show() })
+            artwork?.let { add(Option("Artwork") { it.edit(entry) }) }
             add(Option("Back to library") { back() })
             return@buildList
         }
@@ -319,6 +324,7 @@ class Session(
             add(Option("Open app") { playCopy(entry) })
             if (library.shelves.members(entry.id).size > 1) add(Option("Choose copy") { menus.copies(entry) })
         }
+        artwork?.let { add(Option("Artwork") { it.edit(entry) }) }
         add(Option("Collections") { menus.collections(entry) })
         add(Option("Organize") { menus.organize(entry) })
         if (entry.file != null) add(Option("Emulator", library.choices.resolve(entry.id, entry.system, extension = entry.file.main.ext)?.summary ?: "Ask") {
@@ -393,6 +399,10 @@ class Session(
 
     fun move(dx: Int, dy: Int) {
         if (launching) return
+        if (nav.sheet == Sheet.Menu) menus.page?.gallery?.let {
+            nav = nav.copy(row = it.move(nav.row, dx, dy))
+            return
+        }
         val i = nav.owner
         val list = items(i)
         val index = list.indexOfFirst { it.id == nav.cursors[i].position.id }.coerceAtLeast(0)
@@ -427,6 +437,10 @@ class Session(
     }
 
     fun switchSection(direction: Int = 1) {
+        if (nav.sheet == Sheet.Menu) menus.page?.gallery?.let {
+            choose((it.selected + direction + it.tabs) % it.tabs)
+            return
+        }
         if (launching || nav.sheet != null) return
         val i = nav.browser(nav.owner)
         focus(i)
