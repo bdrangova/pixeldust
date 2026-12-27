@@ -158,6 +158,25 @@ class GameNativeTest {
         assertEquals("other", opened.single().steam?.publisher)
     }
 
+    @Test fun reinstallCannotOfferRetryWhenTheLinkLeavesTheAvailabilityFilter() {
+        for (secondary in listOf(false, true)) with(start()) {
+            library.saveLink(link)
+            replace(emptyList())
+            results(Section.Games, ViewSpec(installed = false))
+            if (secondary) {
+                displays(true)
+                transfer()
+            } else act(Action.Details)
+            assertEquals("Repair Steam link", options()[nav.row].label)
+            replace(listOf(app))
+            assertNull(active())
+            assertEquals("Back to library", options().single().label)
+            act(Action.Open)
+            assertTrue(opened.isEmpty())
+            assertNull(nav.sheet)
+        }
+    }
+
     @Test fun noSilentSwitchAfterRemovalPublisherChangeOrLossOfCapability() = with(start()) {
         library.saveLink(link)
         val game = library.items(Section.Games).single()
