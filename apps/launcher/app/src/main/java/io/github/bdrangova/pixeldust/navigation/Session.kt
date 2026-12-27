@@ -4,6 +4,8 @@ import androidx.compose.runtime.*
 import io.github.bdrangova.pixeldust.launch.LaunchGate
 import io.github.bdrangova.pixeldust.sources.Source
 import io.github.bdrangova.pixeldust.library.Entry
+import io.github.bdrangova.pixeldust.library.GAME_NATIVE
+import io.github.bdrangova.pixeldust.library.isGameNativeCatalog
 import io.github.bdrangova.pixeldust.library.Library
 import io.github.bdrangova.pixeldust.library.Role
 import io.github.bdrangova.pixeldust.library.Section
@@ -27,6 +29,7 @@ class Session(
         private set
     val library = Library(prefs)
     val menus = LibraryMenus(this, library)
+    internal val gameNative = GameNativeMenus(this)
     private val gate = LaunchGate()
     val launching get() = gate.busy
     val favorites get() = library.favorites
@@ -49,8 +52,23 @@ class Session(
         // A pre-launch scan can finish after Play. The next resume starts a fresh scan.
         if (launching) return
         val old = if (loaded) active() else null
+        val onDetails = nav.sheet == Sheet.Details || (nav.sheet == null && nav.details(nav.owner))
+        val focused = if (onDetails && old?.steam != null) options().getOrNull(nav.row) else null
+        val previousClient = library.gameNativeApp
         library.replace(found)
         reconcile(old)
+        // The chooser captures individual copies, even if the group stays visible.
+        if (nav.sheet == Sheet.Menu && menus.choosingSteamCopy && previousClient != library.gameNativeApp) {
+            return fail("GameNative changed. Choose the game again.")
+        }
+        if (focused != null && old?.id == active()?.id) {
+            // A reinstall must not turn a focused repair action into a launch.
+            val actions = options()
+            val same = actions.indexOfFirst { it.label == focused.label }
+            val manage = actions.indexOfFirst { it.label == "Manage Steam link" }
+            nav = nav.copy(row = if (same >= 0) same else manage.coerceAtLeast(0))
+        }
+        gameNative.refresh()
     }
 
     fun updateSource(source: Source) {
@@ -74,20 +92,24 @@ class Session(
         }
         if (previous != null && previous.id != active()?.id) {
             when {
-                nav.sheet == Sheet.Details || (nav.sheet == null && nav.details(nav.owner)) ->
-                    fail("This entry left the current view. Check its availability before retrying.",
-                        previous.takeIf { it.directory == null })
+                nav.sheet == Sheet.Details || (nav.sheet == null && nav.details(nav.owner)) -> {
+                    // Retry launches a specific copy. Never bypass a chooser, catalog or link repair.
+                    val direct = previous.directory == null && previous.steam == null &&
+                        library.shelves.catalog(previous) == null && library.shelves.members(previous.id).size == 1
+                    if (direct) fail("This entry left the current view. Check its availability before retrying.", previous)
+                    else fail("This entry left the current view. Check your library filters.")
+                }
                 nav.sheet == null -> nav = nav.copy(row = 0)
             }
         }
     }
 
-    fun browse(view: ViewSpec, title: String? = null) {
+    fun browse(view: ViewSpec, title: String? = null, parent: Section? = null) {
         val i = nav.browser(nav.owner)
         show(null)
         focus(i)
         nav = nav.edit(i) {
-            it.copy(section = Section.Library, parent = it.tab, title = title, base = view).filter(view)
+            it.copy(section = Section.Library, parent = parent ?: it.tab, title = title, base = view).filter(view)
         }
         reconcile(null)
         save()
@@ -145,7 +167,9 @@ class Session(
     }
 
     fun play(entry: Entry) {
-        entry.directory?.let { return browse(it.view, entry.title) }
+        entry.directory?.let {
+            return browse(it.view, entry.title, if (it.kind == "System") Section.Systems else Section.Collections)
+        }
         library.shelves.catalog(entry)?.let { return browse(ViewSpec(system = it, role = Role.Game)) }
         if (library.shelves.members(entry.id).size > 1) return menus.copies(entry)
         playCopy(entry)
@@ -157,10 +181,15 @@ class Session(
     }
 
     fun playCopy(entry: Entry) {
+        entry.steam?.let {
+            if (it !in library.shelves.steamLinks) return fail("Steam link changed. Choose the game again.")
+            if (!entry.available || it.problem(library.gameNativeApp?.gameNative) != null) return gameNative.manage(it)
+        }
         if (entry.file != null && entry.runner == null) return menus.runner(entry, true)
         if (!gate.begin(entry.id, preparing = entry.file != null)) return
         val browser = nav.browser(nav.owner)
-        select(browser, entry.copy(id = library.shelves.rootId(entry.id)))
+        val root = library.shelves.rootId(entry.id)
+        items(browser).find { it.id == root }?.let { select(browser, it) }
         show(null)
         save()
         open(entry)
@@ -227,6 +256,7 @@ class Session(
             prefs.save(mapping)
         },
         Option("Game folders", library.sources.size.toString()) { menus.sources() },
+        Option(GAME_NATIVE, library.gameNativeApp?.gameNative?.version ?: "Setup") { gameNative.show() },
         Option("Emulators") { menus.emulators() },
         Option("Library settings") { menus.settings() },
         Option("Android settings", run = androidSettings),
@@ -234,9 +264,16 @@ class Session(
         Option("Back to library") { show(null) },
     )
 
+    // A filtered group can be unavailable even while its Android parent is installed.
+    fun detailSubtitle(entry: Entry) =
+        if (!entry.available && library.shelves.members(entry.id).size > 1)
+            "No matching copy is available · Choose copy to check each version"
+        else entry.subtitle
+
     fun details(entry: Entry) = buildList {
         entry.directory?.let {
             add(Option("Browse", it.description) { play(entry) })
+            if (entry.isGameNativeCatalog()) add(Option("Manage GameNative") { gameNative.show() })
             add(Option("Back to library") { back() })
             return@buildList
         }
@@ -244,13 +281,16 @@ class Session(
         val action = when {
             catalog != null -> "Browse $catalog"
             library.shelves.members(entry.id).size > 1 -> "Choose copy"
+            entry.steam != null && !entry.available -> "Repair Steam link"
             !entry.available -> "Retry opening"
             entry.role == Role.Game -> "Play"
             else -> "Open app"
         }
         add(Option(action) { play(entry) })
         add(Option(if (entry.id in favorites) "Remove from Favorites" else "Add to Favorites") { toggle(entry) })
-        add(Option("Role", entry.role.name) { changeRole(entry) })
+        if (entry.steam == null) add(Option("Role", entry.role.name) { changeRole(entry) })
+        else add(Option("Manage Steam link") { gameNative.manage(entry.steam) })
+        if (entry.gameNative != null) add(Option("GameNative links") { gameNative.show() })
         add(Option("Back to library") { back() })
         if (catalog != null) {
             add(Option("Open app") { playCopy(entry) })
@@ -283,6 +323,8 @@ class Session(
     fun emptyOption(pane: Int): Option {
         val cursor = nav.cursors[pane]
         return when {
+            cursor.inGameNative -> Option(if (library.gameNativeApp?.gameNative?.supportsLaunch == true)
+                "Link Steam game" else "GameNative setup") { gameNative.add() }
             cursor.section == Section.Library -> Option("Back to " + cursor.tab.name) { results(cursor.tab, cursor.filters[cursor.tab] ?: ViewSpec()) }
             cursor.view != ViewSpec() -> Option("Clear filters") { results(cursor.section) }
             cursor.section == Section.Collections -> Option("New collection") { menus.createCollection() }
@@ -348,7 +390,7 @@ class Session(
         }
         focus(pane)
         when (action) {
-            HeaderAction.New -> menus.createCollection()
+            HeaderAction.New -> if (nav.cursors[pane].inGameNative) gameNative.add() else menus.createCollection()
             HeaderAction.Search -> menus.search()
             HeaderAction.Settings -> show(Sheet.Settings)
             HeaderAction.Switch -> Unit

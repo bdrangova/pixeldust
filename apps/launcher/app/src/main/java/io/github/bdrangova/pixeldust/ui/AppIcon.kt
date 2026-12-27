@@ -50,15 +50,19 @@ internal fun Icon(entry: Entry, size: Dp) {
         }
         return
     }
-    if (entry.file != null) {
+    if (entry.file != null || entry.steam != null) {
         val c = LocalPalette.current
         val shape = RoundedCornerShape(5.dp, 12.dp, 5.dp, 5.dp)
-        val ink = if (entry.available) c.accent else c.quiet
+        val ink = when {
+            !entry.available -> c.quiet
+            entry.steam != null -> c.ring
+            else -> c.accent
+        }
         Box(Modifier.size(size).padding(6.dp).background(c.surface, shape)
             .border(1.dp, c.edge, shape), Alignment.Center) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 5.dp)
                 .background(c.raised, RoundedCornerShape(4.dp)).padding(vertical = 5.dp), Alignment.Center) {
-                Text(entry.file.main.ext.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                Text(entry.file?.main?.ext?.uppercase() ?: "PC", fontSize = 13.sp, fontWeight = FontWeight.Bold,
                     color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)

@@ -1,6 +1,7 @@
 package io.github.bdrangova.pixeldust.library
 
 import androidx.compose.runtime.*
+import io.github.bdrangova.pixeldust.launch.GAME_NATIVE_PACKAGE
 import io.github.bdrangova.pixeldust.launch.Choices
 import io.github.bdrangova.pixeldust.launch.Runner
 import io.github.bdrangova.pixeldust.sources.GameFile
@@ -29,11 +30,14 @@ data class Entry(
     val excluded: Boolean = false,
     val lastSource: String? = null,
     val directory: Directory? = null,
+    val gameNative: GameNativeClient? = null,
+    val steam: SteamLink? = null,
 ) {
     val component get() = id.substringBefore('@')
     val iconKey get() = id to revision
-    val system get() = file?.system ?: "Android"
-    val subtitle get() = directory?.description ?: if (file == null) {
+    val androidApp get() = file == null && steam == null && directory == null
+    val system get() = if (steam != null) GAME_NATIVE else file?.system ?: "Android"
+    val subtitle get() = directory?.description ?: if (steam != null) source.orEmpty() else if (file == null) {
         if (available) component else "Unavailable · Reinstall the original app"
     } else listOfNotNull(system, source, file.main.path,
         if (!available) "Unavailable · Check folder and tracks" else null).joinToString(" · ")
@@ -42,7 +46,7 @@ data class Entry(
 fun identity(component: String, signer: String) = "$component@$signer"
 
 fun collection(entries: List<Entry>, favorites: Set<String>, section: Section) =
-    if (section == Section.Apps) entries.filter { it.available && it.file == null }
+    if (section == Section.Apps) entries.filter { it.available && it.androidApp }
     else entries.filter { it.id in favorites }
 
 fun List<Entry>.selection(id: String?) = firstOrNull { it.id == id } ?: firstOrNull()
@@ -82,9 +86,31 @@ class Library(private val store: LibraryStore) {
             }
         }
     }
+    val gameNativeApp by derivedStateOf { installed.firstOrNull { it.gameNative != null } }
+
+    fun saveLink(link: SteamLink) {
+        update(shelves.copy(steamLinks = shelves.steamLinks.filterNot { it.id == link.id } + link))
+    }
+
+    fun unlink(link: SteamLink) {
+        val id = link.id
+        if (link !in shelves.steamLinks) return
+        if (id in starred) {
+            starred = starred - id
+            store.save(starred, link.entry(null))
+        }
+        update(shelves.copy(
+            steamLinks = shelves.steamLinks - link,
+            folders = shelves.folders.mapValues { it.value - id },
+            parents = shelves.parents.filterNot { it.key == id || it.value == id },
+            hidden = shelves.hidden - id, recent = shelves.recent - id,
+        ))
+        store.forgetTitles(setOf(id))
+    }
+
     private val roleEdits = mutableStateMapOf<String, Role>()
     val entries by derivedStateOf {
-        val found = installed + files
+        val found = installed + files + shelves.steamLinks.map { it.entry(gameNativeApp?.gameNative) }
         val known = starred + shelves.retainedIds()
         val missing = known - found.map { it.id }.toSet()
         (found + missing.map(store::missing)).map { it.copy(role = roleEdits[it.id] ?: store.role(it)) }
@@ -93,8 +119,16 @@ class Library(private val store: LibraryStore) {
         shelves.browse(entries, ViewSpec())
     }
     private val systems by derivedStateOf {
-        val clients = visible.filter { it.file == null && Role.System in shelves.roles(it) }
-        (shelves.systems(entries) + clients).sortedBy { it.title.lowercase() }
+        // Retained launcher aliases lose their detection metadata on removal or icon changes.
+        val clients = visible.filter {
+            it.androidApp && Role.System in shelves.roles(it) && it.gameNative == null &&
+                it.component.substringBefore('/') != GAME_NATIVE_PACKAGE
+        }
+        val cards = shelves.systems(entries).toMutableList()
+        if ((gameNativeApp != null || shelves.steamLinks.isNotEmpty()) && cards.none { it.isGameNativeCatalog() }) {
+            cards.add(gameNativeCard())
+        }
+        (cards + clients).sortedBy { it.title.lowercase() }
     }
     private val collections by derivedStateOf { shelves.collections(entries) }
 

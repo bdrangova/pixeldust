@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.core.graphics.drawable.toBitmap
+import io.github.bdrangova.pixeldust.launch.GAME_NATIVE_PACKAGE
+import io.github.bdrangova.pixeldust.launch.gameNativeClient
 import java.security.MessageDigest
 
 internal fun launcherIntent() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -33,6 +35,7 @@ class Catalog(private val context: Context) {
 
     fun scan(): List<Entry> {
         val owners = mutableMapOf<String, Pair<String, Long>>()
+        val client = pm.gameNativeClient()
         return pm.queryIntentActivities(launcherIntent(), PackageManager.ResolveInfoFlags.of(0))
             .mapNotNull { result ->
                 val info = result.activityInfo
@@ -44,8 +47,14 @@ class Catalog(private val context: Context) {
                         (pkg.publisher() ?: return@mapNotNull null) to pkg.lastUpdateTime
                     }
                 } catch (_: PackageManager.NameNotFoundException) { return@mapNotNull null }
-                val role = if (info.applicationInfo.category == ApplicationInfo.CATEGORY_GAME) Role.Game else Role.App
-                Entry(identity(component, signer), result.loadLabel(pm).toString().trim().ifBlank { info.name }, role, revision = revision)
+                val native = client?.takeIf { info.packageName == GAME_NATIVE_PACKAGE && it.publisher == signer }
+                val role = when {
+                    native != null -> Role.Utility
+                    info.applicationInfo.category == ApplicationInfo.CATEGORY_GAME -> Role.Game
+                    else -> Role.App
+                }
+                Entry(identity(component, signer), result.loadLabel(pm).toString().trim().ifBlank { info.name },
+                    role, revision = revision, gameNative = native)
             }.distinctBy { it.id }.sortedWith(compareBy({ it.title.lowercase() }, { it.id }))
     }
 

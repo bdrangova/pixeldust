@@ -39,6 +39,7 @@ data class Shelves(
     val exclusive: Map<String, String> = emptyMap(),
     val extraRoles: Map<String, Set<Role>> = emptyMap(),
     val catalogs: Map<String, String> = emptyMap(),
+    val steamLinks: List<SteamLink> = emptyList(),
     val previousRoles: Map<String, Role> = emptyMap(),
 ) {
     fun included(system: String, tree: String) = exclusive[system]?.let { it == tree } ?: true

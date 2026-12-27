@@ -8,6 +8,10 @@ data class Directory(val kind: String, val view: ViewSpec, val count: Int) {
 private fun card(name: String, kind: String, spec: ViewSpec, count: Int) =
     Entry("directory:$kind:$name", name, Role.System, directory = Directory(kind, spec, count))
 
+internal fun Entry.isGameNativeCatalog() = directory?.view?.system == GAME_NATIVE && directory.kind == "System"
+
+internal fun gameNativeCard() = card(GAME_NATIVE, "System", ViewSpec(system = GAME_NATIVE, role = Role.Game), 0)
+
 fun Shelves.systems(entries: List<Entry>): List<Entry> {
     // Count each group once per platform, including groups spanning multiple platforms.
     val games = entries.filter { it.id !in parents && it.id !in hidden && Role.Game in roles(it) }

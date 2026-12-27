@@ -119,3 +119,47 @@ Use the disposable receivers and a synthetic GBA file from the previous section.
 - On the dedicated AVD, leave Android’s picker open while importing `alpha.json`. Have Android reclaim the stopped launcher process using `adb -s emulator-NNNN shell am kill io.github.bdrangova.pixeldust.dev`. Verify the PID changes when you select the file. The profile should reach **Review profile** and wait for confirmation.
 - Keep Sample alpha details open while uninstalling and reinstalling its test receiver. Its status should change in place without moving the selected row. Repeat on the import preview and verify its status changes while the chosen action stays selected. A removal confirmation should stay open.
 - After importing Sample alpha, select a GBA file. Both **Sample alpha** and **Runner alpha · Android file handler** should be available. Verify the same exact activity on the confirmation page. Try each with **Open once**. Expect the same marker with **MainUriExtra** and **View** respectively.
+
+## GameNative Steam links
+
+The [GameNative 1.4.2 manifest](https://github.com/utkarshdalal/GameNative/blob/v1.4.2/app/src/main/AndroidManifest.xml) separates the app icon alias from the launch activity. The [request parser](https://github.com/utkarshdalal/GameNative/blob/v1.4.2/app/src/main/java/app/gamenative/utils/IntentLaunchManager.kt#L35-L106) accepts the action `app.gamenative.LAUNCH_GAME`, integer `app_id` and string `game_source` set to `STEAM`. Pixeldust checks the active client and saved signer on each request. It sends no account data, file grants or container overrides.
+
+### Emulator
+
+1. Run `make run` with the named AVD and no GameNative installed. Check **Settings → GameNative** for setup guidance on one and two displays. Other games should remain accessible.
+2. Run `make gamenative-fixture`. The two APKs target disposable package names. Before installing, verify the AVD name and confirm both package queries below return no paths. If either package already exists, use a fresh AVD.
+
+```sh
+serial=emulator-NNNN
+adb -s "$serial" emu avd name
+adb -s "$serial" shell pm path io.github.bdrangova.pixeldust.gncheck
+adb -s "$serial" shell pm path test.pixeldust.pc
+```
+
+3. Install both APKs and open **Pixeldust PC Test**. Keep the existing Home app.
+
+```sh
+adb -s "$serial" install build/gamenative-fixture/launcher.apk
+adb -s "$serial" install build/gamenative-fixture/receiver.apk
+activity=io.github.bdrangova.pixeldust.gncheck/io.github.bdrangova.pixeldust.MainActivity
+adb -s "$serial" shell am start -n "$activity"
+```
+
+4. In **Systems → GameNative**, link Sky Harbor with ID 123456 and choose **Save link**. Check **Games**, star it and launch from **Favorites**. Expect **Cold · STEAM 123456 · Request 1**. The receiver checks the payload and never starts a game.
+5. Bring the test launcher forward again with the same `am start` command, keeping the receiver task alive. Save Moon Lake with ID 654321. Launch it and expect **Warm · STEAM 654321 · Request 2**. Return and verify the selection after a launcher restart. **Settings → GameNative → Open GameNative** should show **Client only**.
+6. Uninstall only `test.pixeldust.pc` from that AVD. Try opening a linked title, then choose **Repair Steam link**. Reinstall the receiver with the menu open. Check that the warning clears and focus stays on **Rename link** while **Test launch** appears. Launch again and check the ID. Repeat with both display layouts.
+7. Remove the two disposable apps created above with `adb -s "$serial" uninstall test.pixeldust.pc` and `adb -s "$serial" uninstall io.github.bdrangova.pixeldust.gncheck`. Confirm both paths are gone and restore the original display configuration.
+
+### Thor
+
+With owner approval, upgrade Dev in place. Record the Android and client versions, check that GameHub can coexist and verify a Steam title already set up in GameNative. Confirm the ID for the installed edition. From Favorites, check the actual title screen once with GameNative closed and once with it running at its library. Return after each launch, then restart Pixeldust and check the selection. Stop for the owner at login, sync, save or setup prompts. Never terminate an active game to manufacture a cold start. Record a client screen, a request delivery and a playable title as distinct outcomes.
+
+### GameNative review regressions
+
+- Favorite the disposable client, give it the System role and link a game. Remove the receiver. Expect one GameNative catalog in Systems. Keep the missing client favorite separate. Repeat with a different launcher alias.
+- In the game’s Details, focus **Repair Steam link**. Reinstall the original receiver. Confirm must now open **Manage Steam link** without launching. Repeat with focus on the linked companion.
+- Start linking under the original receiver, then replace it with an isolated receiver signed by another test key. Verify the publisher warning defaults to **Cancel**, including after an invalid ID and retry. Existing links must require individual review.
+- Save a smart collection filtered to GameNative and a title. Rename the game so the collection has no matches. Expect collection navigation without **+ Link**. The GameNative system must still offer **+ Link**.
+- With the receiver absent, filter **Games → Search → Availability** to **Unavailable**. Focus **Repair Steam link** in Details and reinstall the receiver. The game leaves the filter. Confirm should return to the library without offering Retry or launching anything. Repeat on the linked companion.
+- Group the Steam link under an Android game. With the receiver absent, filter **Games** to **GameNative** and **Unavailable**. Check that Details describes the unavailable copy without suggesting you reinstall the Android game. Reinstall the receiver while **Choose copy** has focus. Confirm must return to the library without starting the Android game or the receiver.
+- Repeat with **Choose copy** already open. Focus the missing Steam copy, then reinstall. The stale chooser must close. Confirm returns to the library without starting either title, even when the group still matches an unfiltered view.

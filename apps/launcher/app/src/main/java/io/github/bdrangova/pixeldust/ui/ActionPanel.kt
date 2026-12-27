@@ -36,7 +36,7 @@ internal fun ColumnScope.ActionPanel(session: Session, pane: Int, sheet: Sheet?,
                     Icon(entry, 86.dp)
                     Column {
                         Text(entry.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text(entry.subtitle,
+                        Text(session.detailSubtitle(entry),
                             color = c.quiet, fontSize = 14.sp)
                     }
                 }
