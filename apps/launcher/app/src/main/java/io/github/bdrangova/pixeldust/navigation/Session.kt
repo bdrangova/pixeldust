@@ -54,8 +54,13 @@ class Session(
         val old = if (loaded) active() else null
         val onDetails = nav.sheet == Sheet.Details || (nav.sheet == null && nav.details(nav.owner))
         val focused = if (onDetails && old?.steam != null) options().getOrNull(nav.row) else null
+        val previousClient = library.gameNativeApp
         library.replace(found)
         reconcile(old)
+        // The chooser captures individual copies, even if the group stays visible.
+        if (nav.sheet == Sheet.Menu && menus.choosingSteamCopy && previousClient != library.gameNativeApp) {
+            return fail("GameNative changed. Choose the game again.")
+        }
         if (focused != null && old?.id == active()?.id) {
             // A reinstall must not turn a focused repair action into a launch.
             val actions = options()
@@ -178,7 +183,7 @@ class Session(
     fun playCopy(entry: Entry) {
         entry.steam?.let {
             if (it !in library.shelves.steamLinks) return fail("Steam link changed. Choose the game again.")
-            if (it.problem(library.gameNativeApp?.gameNative) != null) return gameNative.manage(it)
+            if (!entry.available || it.problem(library.gameNativeApp?.gameNative) != null) return gameNative.manage(it)
         }
         if (entry.file != null && entry.runner == null) return menus.runner(entry, true)
         if (!gate.begin(entry.id, preparing = entry.file != null)) return

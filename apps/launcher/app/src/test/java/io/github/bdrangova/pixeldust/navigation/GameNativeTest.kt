@@ -212,6 +212,29 @@ class GameNativeTest {
         assertTrue(detailSubtitle(link.entry(null)).contains("Install or enable GameNative"))
     }
 
+    @Test fun reinstallWhileChoosingAMissingSteamCopyNeverLaunchesIt() {
+        val root = Entry("other/Icon@signer", "Android game", Role.Game)
+        for (filtered in listOf(false, true)) with(start()) {
+            library.saveLink(link)
+            replace(listOf(root))
+            library.update(library.shelves.group(root.id, link.id))
+            results(Section.Games, if (filtered) ViewSpec(system = GAME_NATIVE, installed = false) else ViewSpec())
+            act(Action.Details)
+            act(Action.Open)
+            assertEquals("Choose a copy", menus.page?.title)
+            move(0, 1)
+            assertEquals(link.title, options()[nav.row].label)
+            val stale = options()[nav.row]
+            replace(listOf(root, app))
+            act(Action.Open)
+            assertTrue(opened.isEmpty())
+            assertNull(nav.sheet)
+            stale.run()
+            assertTrue(opened.isEmpty())
+            library.update(library.shelves.split(root.id))
+        }
+    }
+
     @Test fun noSilentSwitchAfterRemovalPublisherChangeOrLossOfCapability() = with(start()) {
         library.saveLink(link)
         val game = library.items(Section.Games).single()

@@ -8,6 +8,8 @@ data class Menu(val title: String, val hint: String, val options: List<Option>, 
 class LibraryMenus(private val session: Session, private val library: Library) {
     var page by mutableStateOf<Menu?>(null)
         private set
+    internal var choosingSteamCopy = false
+        private set
     lateinit var prompt: (String, String, (String) -> Unit) -> Unit
     lateinit var emulators: () -> Unit
     lateinit var sources: () -> Unit
@@ -20,6 +22,7 @@ class LibraryMenus(private val session: Session, private val library: Library) {
         val row = session.nav.row
         val keep = session.nav.sheet == Sheet.Menu && page?.title == title &&
             page?.options?.getOrNull(row)?.label == options.getOrNull(row)?.label
+        choosingSteamCopy = false
         page = Menu(title, hint, options, cancel)
         session.show(Sheet.Menu, if (keep && row in options.indices) row else 0)
     }
@@ -188,7 +191,8 @@ class LibraryMenus(private val session: Session, private val library: Library) {
 
     fun copies(entry: Entry) {
         val members = shelves.members(entry.id)
-        menu("Choose a copy", entry.title, library.entries.filter { it.id in members }.map { copy ->
+        val copies = library.entries.filter { it.id in members }
+        menu("Choose a copy", entry.title, copies.map { copy ->
             Option(copy.title, copy.subtitle) {
                 if (copy.file == null) session.playCopy(copy)
                 else menu(copy.title, copy.subtitle, listOf(
@@ -197,5 +201,6 @@ class LibraryMenus(private val session: Session, private val library: Library) {
                 )) { copies(entry) }
             }
         })
+        choosingSteamCopy = copies.any { it.steam != null }
     }
 }
