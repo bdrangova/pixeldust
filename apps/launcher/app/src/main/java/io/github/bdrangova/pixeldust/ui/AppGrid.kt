@@ -51,6 +51,8 @@ internal fun ColumnScope.AppGrid(session: Session, pane: Int, enabled: Boolean) 
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val (title, hint) = when {
                     !session.loaded -> "Finding apps…" to ""
+                    cursor.inGameHub && cursor.view == cursor.base ->
+                        "GameHub" to "Link a Steam game. Open GameHub opens the client only."
                     cursor.inGameNative && cursor.view == cursor.base ->
                         "GameNative" to "Link a game using its Steam app ID or store URL."
                     cursor.section == Section.Library && cursor.view.folder != null && cursor.view == cursor.base ->
@@ -139,11 +141,7 @@ internal fun ColumnScope.AppGrid(session: Session, pane: Int, enabled: Boolean) 
         if (entry.directory == null) Chip("$star  ${session.mapping.star}", { if (enabled) session.toggle(entry) }, selected = true)
         Chip("${session.mapping.info}  Details", { if (enabled) session.show(Sheet.Details) }, selected = true)
         if (entry.available) {
-            val verb = when {
-                entry.directory != null || session.library.shelves.catalog(entry) != null -> "Browse"
-                entry.role == Role.Game -> "Play"
-                else -> "Open"
-            }
+            val verb = session.primaryAction(entry, compact = true)
             Chip("${session.mapping.confirm}  $verb", { if (enabled) session.play(entry) }, primary = true)
         }
     }

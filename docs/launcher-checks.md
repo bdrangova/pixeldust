@@ -163,3 +163,16 @@ With owner approval, upgrade Dev in place. Record the Android and client version
 - With the receiver absent, filter **Games → Search → Availability** to **Unavailable**. Focus **Repair Steam link** in Details and reinstall the receiver. The game leaves the filter. Confirm should return to the library without offering Retry or launching anything. Repeat on the linked companion.
 - Group the Steam link under an Android game. With the receiver absent, filter **Games** to **GameNative** and **Unavailable**. Check that Details describes the unavailable copy without suggesting you reinstall the Android game. Reinstall the receiver while **Choose copy** has focus. Confirm must return to the library without starting the Android game or the receiver.
 - Repeat with **Choose copy** already open. Focus the missing Steam copy, then reinstall. The stale chooser must close. Confirm returns to the library without starting either title, even when the group still matches an unfiltered view.
+
+### Stock GameHub client fallback
+
+1. On each emulator layout, check **Settings → GameHub** before installing a client. Use the isolated PC Test steps above. Before cleanup, run `adb -s "$serial" install build/gamenative-fixture/hub.apk` on that same AVD.
+2. Keep one title on GameNative. Link another in **Systems → GameHub**, star it and choose **Open GameHub**. Expect **Client only** on the Hub test receiver. Check Recently opened for the client and verify the title gained no history.
+3. Restart the launcher and check both choices. Switch an existing link via **Manage Steam link**, save and check Favorites and collection membership. Remove only `test.pixeldust.hub` and check that a Hub link offers repair without opening the other client. Finish the PC Test cleanup above.
+4. After both layouts pass, test the stock app with permission on the Thor. Record client version, cold and warm opens, Home return and restart. Leave existing links untouched. Stop at account, update or sync prompts. Track real title launch separately.
+
+### GameHub review regressions
+
+- Favorite both the Hub receiver and a shortcut assigned to it. In Favorites, select the shortcut and choose **Details → Manage Steam link → Open GameHub**. On return the shortcut should stay selected. Check the same behavior after Retry. If the shortcut changed before retrying, reselect it first.
+- With only one Steam link, switch clients, restart Pixeldust PC Test and replace the original disposable receiver with one signed by a different test key. Switch back. Expect the publisher warning with **Cancel** focused. Repeat in the other direction. Never replace a real client.
+- Group another available copy under a Hub shortcut and uninstall the Hub test receiver. Both the grid and Details should offer **Choose copy**. Check that the chooser lists copies without launching one automatically.

@@ -2,7 +2,7 @@
 
 An Android launcher for the AYN Thor. The goal is to browse your library on one or two screens, play a game and return to the same selection.
 
-**M3 · GameNative development preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
+**M3 · PC client development preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
 
 <img src="docs/launcher.png" width="60%" alt="Apps grid on an Android 13 emulator"> <img src="docs/companion.png" width="38.75%" alt="Linked details on the companion screen">
 
@@ -48,6 +48,14 @@ Recently opened items track handoffs and returns, without claiming verified play
 4. Use **Settings → GameNative** and choose a linked title to rename, test or remove the shortcut. Removal leaves the game and saves in GameNative.
 
 Pixeldust detects the client automatically. You add game links manually. A linked game indicates a saved shortcut. GameNative manages the installed library, account, configuration and save sync. If the client becomes unavailable or its publisher changes, Pixeldust keeps your links and offers repair. Only confirm a publisher change for an installation you trust.
+
+## Using stock GameHub
+
+Check **Settings → GameHub** for the detected version. Choose **Open GameHub** to open the client, then choose your game inside GameHub. Pixeldust does not import the GameHub library, open game pages or start individual games through this action. It sends no Steam ID and records only the client in Recently opened. GameHub Lite is a separate app.
+
+Use **Systems → GameHub → Link Steam game** to keep a shortcut in Games and Favorites. Enter the Steam ID or store URL, then choose **Save link** or **Save and open GameHub**. A link does not confirm that a game is installed.
+
+With both clients installed, choose **Details → Manage Steam link → Use GameHub** or **Use GameNative** and review the change. Saving moves just that shortcut between systems. Favorites and collection memberships stay with the Steam ID. If the chosen client disappears, repair the link or explicitly choose another client.
 
 ## Build and check
 

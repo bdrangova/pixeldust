@@ -5,6 +5,7 @@ import io.github.bdrangova.pixeldust.launch.LaunchGate
 import io.github.bdrangova.pixeldust.sources.Source
 import io.github.bdrangova.pixeldust.library.Entry
 import io.github.bdrangova.pixeldust.library.GAME_NATIVE
+import io.github.bdrangova.pixeldust.library.GAME_HUB
 import io.github.bdrangova.pixeldust.library.isGameNativeCatalog
 import io.github.bdrangova.pixeldust.library.Library
 import io.github.bdrangova.pixeldust.library.Role
@@ -29,7 +30,9 @@ class Session(
         private set
     val library = Library(prefs)
     val menus = LibraryMenus(this, library)
-    internal val gameNative = GameNativeMenus(this)
+    internal val gameNative = SteamMenus(this, false)
+    internal val gameHub = SteamMenus(this, true)
+    internal fun steamMenus(hub: Boolean) = if (hub) gameHub else gameNative
     private val gate = LaunchGate()
     val launching get() = gate.busy
     val favorites get() = library.favorites
@@ -38,6 +41,7 @@ class Session(
         private set
     var offeredHome by mutableStateOf(prefs.hasReturned)
         private set
+    private var pendingShortcut: Entry? = null
     private var failedEntry: Entry? = null
     val columns = intArrayOf(1, 1)
     var error by mutableStateOf("")
@@ -54,11 +58,14 @@ class Session(
         val old = if (loaded) active() else null
         val onDetails = nav.sheet == Sheet.Details || (nav.sheet == null && nav.details(nav.owner))
         val focused = if (onDetails && old?.steam != null) options().getOrNull(nav.row) else null
+        val previousHub = library.gameHubApp
         val previousClient = library.gameNativeApp
         library.replace(found)
         reconcile(old)
         // The chooser captures individual copies, even if the group stays visible.
-        if (nav.sheet == Sheet.Menu && menus.choosingSteamCopy && previousClient != library.gameNativeApp) {
+        if (nav.sheet == Sheet.Menu && menus.choosingSteamCopy &&
+            (previousClient != library.gameNativeApp || previousHub != library.gameHubApp)) {
+            if (previousHub != library.gameHubApp) return fail("GameHub changed. Choose the game again.")
             return fail("GameNative changed. Choose the game again.")
         }
         if (focused != null && old?.id == active()?.id) {
@@ -69,6 +76,7 @@ class Session(
             nav = nav.copy(row = if (same >= 0) same else manage.coerceAtLeast(0))
         }
         gameNative.refresh()
+        gameHub.refresh()
     }
 
     fun updateSource(source: Source) {
@@ -147,7 +155,8 @@ class Session(
     fun show(sheet: Sheet?, row: Int = 0) { nav = nav.show(sheet).copy(row = row) }
     fun fail(reason: String, entry: Entry? = null) {
         gate.reset()
-        failedEntry = entry
+        failedEntry = if (entry?.gameHub != null) pendingShortcut ?: entry else entry
+        pendingShortcut = null
         error = reason
         show(Sheet.Error)
     }
@@ -161,6 +170,7 @@ class Session(
 
     fun resumed() {
         val id = gate.returned() ?: return
+        pendingShortcut = null
         library.opened(id)
         prefs.hasReturned = true
         offeredHome = true
@@ -183,16 +193,21 @@ class Session(
     fun playCopy(entry: Entry) {
         entry.steam?.let {
             if (it !in library.shelves.steamLinks) return fail("Steam link changed. Choose the game again.")
-            if (!entry.available || it.problem(library.gameNativeApp?.gameNative) != null) return gameNative.manage(it)
+            if (!entry.available || it.problem(library.clientFor(it)) != null) return steamMenus(it.viaHub).manage(it)
         }
+        // Keep focus on the shortcut, but only record the actual client handoff.
+        val target = if (entry.steam?.viaHub == true) {
+            library.gameHubApp ?: return gameHub.manage(entry.steam)
+        } else entry
         if (entry.file != null && entry.runner == null) return menus.runner(entry, true)
-        if (!gate.begin(entry.id, preparing = entry.file != null)) return
+        if (!gate.begin(target.id, preparing = entry.file != null)) return
+        pendingShortcut = entry.takeIf { it.steam?.viaHub == true }
         val browser = nav.browser(nav.owner)
         val root = library.shelves.rootId(entry.id)
         items(browser).find { it.id == root }?.let { select(browser, it) }
         show(null)
         save()
-        open(entry)
+        open(target)
     }
 
     fun section(index: Int, section: Section) {
@@ -256,6 +271,7 @@ class Session(
             prefs.save(mapping)
         },
         Option("Game folders", library.sources.size.toString()) { menus.sources() },
+        Option(GAME_HUB, library.gameHubApp?.gameHub?.version ?: "Setup") { gameHub.show() },
         Option(GAME_NATIVE, library.gameNativeApp?.gameNative?.version ?: "Setup") { gameNative.show() },
         Option("Emulators") { menus.emulators() },
         Option("Library settings") { menus.settings() },
@@ -270,26 +286,33 @@ class Session(
             "No matching copy is available · Choose copy to check each version"
         else entry.subtitle
 
+    internal fun primaryAction(entry: Entry, compact: Boolean = false): String {
+        val catalog = library.shelves.catalog(entry)
+        return when {
+            entry.directory != null || (compact && catalog != null) -> "Browse"
+            catalog != null -> "Browse $catalog"
+            library.shelves.members(entry.id).size > 1 -> "Choose copy"
+            entry.steam != null && !entry.available -> "Repair Steam link"
+            !entry.available -> "Retry opening"
+            entry.steam?.viaHub == true -> "Open GameHub"
+            entry.role == Role.Game -> "Play"
+            else -> if (compact) "Open" else "Open app"
+        }
+    }
+
     fun details(entry: Entry) = buildList {
         entry.directory?.let {
             add(Option("Browse", it.description) { play(entry) })
+            if (it.kind == "System" && it.view.system == GAME_HUB) add(Option("Manage GameHub") { gameHub.show() })
             if (entry.isGameNativeCatalog()) add(Option("Manage GameNative") { gameNative.show() })
             add(Option("Back to library") { back() })
             return@buildList
         }
         val catalog = library.shelves.catalog(entry)
-        val action = when {
-            catalog != null -> "Browse $catalog"
-            library.shelves.members(entry.id).size > 1 -> "Choose copy"
-            entry.steam != null && !entry.available -> "Repair Steam link"
-            !entry.available -> "Retry opening"
-            entry.role == Role.Game -> "Play"
-            else -> "Open app"
-        }
-        add(Option(action) { play(entry) })
+        add(Option(primaryAction(entry)) { play(entry) })
         add(Option(if (entry.id in favorites) "Remove from Favorites" else "Add to Favorites") { toggle(entry) })
         if (entry.steam == null) add(Option("Role", entry.role.name) { changeRole(entry) })
-        else add(Option("Manage Steam link") { gameNative.manage(entry.steam) })
+        else add(Option("Manage Steam link") { steamMenus(entry.steam.viaHub).manage(entry.steam) })
         if (entry.gameNative != null) add(Option("GameNative links") { gameNative.show() })
         add(Option("Back to library") { back() })
         if (catalog != null) {
@@ -323,6 +346,7 @@ class Session(
     fun emptyOption(pane: Int): Option {
         val cursor = nav.cursors[pane]
         return when {
+            cursor.inGameHub -> Option(if (library.gameHubApp != null) "Link Steam game" else "GameHub setup") { gameHub.add() }
             cursor.inGameNative -> Option(if (library.gameNativeApp?.gameNative?.supportsLaunch == true)
                 "Link Steam game" else "GameNative setup") { gameNative.add() }
             cursor.section == Section.Library -> Option("Back to " + cursor.tab.name) { results(cursor.tab, cursor.filters[cursor.tab] ?: ViewSpec()) }
@@ -390,7 +414,11 @@ class Session(
         }
         focus(pane)
         when (action) {
-            HeaderAction.New -> if (nav.cursors[pane].inGameNative) gameNative.add() else menus.createCollection()
+            HeaderAction.New -> when {
+                nav.cursors[pane].inGameHub -> gameHub.add()
+                nav.cursors[pane].inGameNative -> gameNative.add()
+                else -> menus.createCollection()
+            }
             HeaderAction.Search -> menus.search()
             HeaderAction.Settings -> show(Sheet.Settings)
             HeaderAction.Switch -> Unit

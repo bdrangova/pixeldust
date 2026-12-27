@@ -7,7 +7,7 @@ import org.junit.Test
 
 class GameNativeTest {
     private val store = MemoryStore()
-    private val client = GameNativeClient("publisher", "1.4.2", true)
+    private val client = PcClient("publisher", "1.4.2", true)
     private val app = Entry("pkg/Icon@publisher", GAME_NATIVE, Role.Utility, gameNative = client)
     private val link = SteamLink(456, "Sky Harbor", client.publisher)
     private val opened = mutableListOf<Entry>()

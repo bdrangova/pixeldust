@@ -26,6 +26,8 @@ def replace(file, old, new):
     path.write_text(text.replace(old, new))
 replace('app/build.gradle.kts', 'applicationIdSuffix = ".dev"', 'applicationIdSuffix = ".gncheck"')
 replace('app/src/debug/res/values/strings.xml', 'Pixeldust Dev', 'Pixeldust PC Test')
+replace('app/src/main/java/io/github/bdrangova/pixeldust/library/SteamLink.kt',
+        '"com.xiaoji.egggame"', '"test.pixeldust.hub"')
 replace('app/src/main/AndroidManifest.xml', '"app.gamenative"', '"test.pixeldust.pc"')
 replace('app/src/main/java/io/github/bdrangova/pixeldust/launch/GameNative.kt',
         'PACKAGE = "app.gamenative"', 'PACKAGE = "test.pixeldust.pc"')
@@ -55,6 +57,8 @@ public class Marker extends Activity {
             && id > 0 && "STEAM".equals(request.getStringExtra("game_source"))
             && request.getData() == null && request.getClipData() == null;
         String result = valid ? "STEAM " + id : Intent.ACTION_MAIN.equals(request.getAction())
+            && !request.hasExtra("app_id") && !request.hasExtra("game_source")
+            && request.getData() == null && request.getClipData() == null
             ? "Client only" : "Invalid request";
         TextView view = new TextView(this);
         view.setTextSize(24);
@@ -86,10 +90,19 @@ cat > AndroidManifest.xml <<'XML'
 XML
 javac --release 17 -classpath "$jar" Marker.java
 d8 --min-api 33 --lib "$jar" Marker.class
-aapt2 link -o receiver.apk -I "$jar" --manifest AndroidManifest.xml
-zip -q receiver.apk classes.dex
-apksigner sign --ks "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" \
-    --ks-pass pass:android --key-pass pass:android receiver.apk
-apksigner verify receiver.apk
+# The second package exposes only a launcher icon, with no game action.
+sed -e 's/package="test.pixeldust.pc"/package="test.pixeldust.hub"/' \
+    -e 's/PC test receiver/Hub test receiver/' -e 's/".Marker"/"test.pixeldust.pc.Marker"/g' \
+    -e '/<activity /,/<\/activity>/ { /<intent-filter>/,/<\/intent-filter>/d; }' \
+    AndroidManifest.xml > Hub.xml
+for name in receiver hub; do
+    manifest=AndroidManifest.xml
+    if [[ "$name" == hub ]]; then manifest=Hub.xml; fi
+    aapt2 link -o "$name.apk" -I "$jar" --manifest "$manifest"
+    zip -q "$name.apk" classes.dex
+    apksigner sign --ks "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" \
+        --ks-pass pass:android --key-pass pass:android "$name.apk"
+    apksigner verify "$name.apk"
+done
 apksigner verify launcher.apk
-echo "Verified $PWD/launcher.apk and receiver.apk"
+echo "Verified $PWD/launcher.apk, receiver.apk and hub.apk"
