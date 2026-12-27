@@ -14,7 +14,11 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.*
 
-internal class Artwork(private val activity: ComponentActivity, private val session: Session, target: String?) {
+internal class Artwork(private val activity: ComponentActivity, private val session: Session, target: String?,
+                       fromBatch: Boolean) {
+    var reviewingBatch = fromBatch
+        private set
+
     private companion object {
         val disk = ArtDisk()
     }
@@ -107,8 +111,8 @@ internal class Artwork(private val activity: ComponentActivity, private val sess
         }
     }
 
-    private fun <T> inspect(load: suspend () -> T, back: Sheet, show: (T) -> Unit) {
-        menus.menu("Artwork", "Loading…", emptyList()) { session.show(back) }
+    private fun <T> inspect(load: suspend () -> T, back: () -> Unit, show: (T) -> Unit) {
+        menus.menu("Artwork", "Loading…", emptyList(), back)
         val page = menus.page
         activity.lifecycleScope.launch {
             try {
@@ -120,14 +124,24 @@ internal class Artwork(private val activity: ComponentActivity, private val sess
         }
     }
 
-    fun edit(entry: Entry, note: String = "") {
+    fun open(entry: Entry, review: Boolean = false) {
+        reviewingBatch = review
+        edit(entry)
+    }
+
+    private fun leaveEditor(entry: Entry) {
+        if (reviewingBatch) missingArtwork(entry.id)
+        else session.show(if (session.active()?.id == entry.id) Sheet.Details else null)
+    }
+
+    private fun edit(entry: Entry, note: String = "") {
         preview = null
         inspect({
             disk.read {
                 val state = store.state(entry.id)
                 state to state.match?.let { store.saved(entry.id, it) }.orEmpty()
             }
-        }, Sheet.Details) { (state, formats) -> editMenu(entry, note, state, formats) }
+        }, { leaveEditor(entry) }) { (state, formats) -> editMenu(entry, note, state, formats) }
     }
 
     private fun editMenu(entry: Entry, note: String, state: ArtState, formats: List<ArtFormat>) {
@@ -178,8 +192,8 @@ internal class Artwork(private val activity: ComponentActivity, private val sess
                     })
                 }
             }
-            add(Option("Back to details") { session.show(Sheet.Details) })
-        }) { session.show(Sheet.Details) }
+            add(Option(if (reviewingBatch) "Back to missing artwork" else "Back to details") { leaveEditor(entry) })
+        }) { leaveEditor(entry) }
     }
 
     private fun search(entry: Entry, query: String) {
@@ -273,7 +287,8 @@ internal class Artwork(private val activity: ComponentActivity, private val sess
     }
 
     fun settings(note: String = "") {
-        inspect({ disk.cacheBytes(store::cacheBytes) }, Sheet.Settings) { bytes ->
+        reviewingBatch = false
+        inspect({ disk.cacheBytes(store::cacheBytes) }, { session.show(Sheet.Settings) }) { bytes ->
             settingsMenu(note, (bytes + 1023) / 1024)
         }
     }
@@ -293,16 +308,7 @@ internal class Artwork(private val activity: ComponentActivity, private val sess
                     }
                 }) { settings() }
             })
-            add(Option("Fill missing artwork", preferred.name) {
-                if (key.isBlank()) settings("Add a SteamGridDB key first")
-                else {
-                    val games = session.library.items(Section.Games)
-                    task(null, "Checking covers", { games.filter { store.state(it.id).source == null } }) { missing ->
-                        if (missing.isEmpty()) settings("No missing game covers")
-                        else batchPreview(missing)
-                    }
-                }
-            })
+            add(Option("Fill missing artwork", preferred.name) { missingArtwork() })
             add(Option("Clear downloaded artwork", "$kb KB") {
                 menus.menu("Clear downloads?", "Pins, local images and matches stay on this device.", listOf(
                     Option("Cancel") { settings() },
@@ -333,12 +339,26 @@ internal class Artwork(private val activity: ComponentActivity, private val sess
         dialog.show()
     }
 
-    private fun batchPreview(games: List<Entry>) {
+    private fun missingArtwork(previous: String? = null) {
+        reviewingBatch = false
+        if (key.isBlank()) return settings("Add a SteamGridDB key first")
+        val games = session.library.items(Section.Games)
+        task(null, "Checking covers", { games.filter { store.state(it.id).source == null } }) { missing ->
+            if (missing.isEmpty()) settings("No missing game covers")
+            else batchPreview(missing, previous)
+        }
+    }
+
+    private fun batchPreview(games: List<Entry>, previous: String?) {
         menus.menu("Fill missing artwork", "Fill ${preferred.name.lowercase()} artwork only. Send these game names or Steam IDs to SteamGridDB. Ambiguous results need review.", buildList {
             add(Option("Start", "${games.size} missing") { batch(games) })
             add(Option("Cancel") { settings() })
-            games.forEach { entry -> add(Option(entry.title, "Review") { edit(entry) }) }
+            games.forEach { entry -> add(Option(entry.title, "Review") { open(entry, review = true) }) }
         }) { settings() }
+        if (previous != null) {
+            val index = games.indexOfFirst { it.id == previous }.coerceAtLeast(0)
+            session.show(Sheet.Menu, index + 2)
+        }
     }
 
     private fun batch(games: List<Entry>) {

@@ -58,7 +58,9 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
                 .setPositiveButton(android.R.string.ok) { _, _ -> submit(input.text.toString()) }.show()
             input.requestFocus()
         }
-        session.artwork = io.github.bdrangova.pixeldust.art.Artwork(this, session, savedInstanceState?.getString("artTarget"))
+        session.artwork = io.github.bdrangova.pixeldust.art.Artwork(
+            this, session, savedInstanceState?.getString("artTarget"), savedInstanceState?.getBoolean("artBatch") == true,
+        )
         folders = FolderController(this, session)
         runners = RunnerController(this, session) { companionWindow?.display }
         session.menus.runner = runners::choose
@@ -171,6 +173,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("artTarget", session.artwork?.picking)
+        outState.putBoolean("artBatch", session.artwork?.reviewingBatch == true)
         super.onSaveInstanceState(outState)
     }
 

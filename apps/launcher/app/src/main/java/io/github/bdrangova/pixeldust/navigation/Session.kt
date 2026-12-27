@@ -309,7 +309,7 @@ class Session(
             add(Option("Browse", it.description) { play(entry) })
             if (it.kind == "System" && it.view.system == GAME_HUB) add(Option("Manage GameHub") { gameHub.show() })
             if (entry.isGameNativeCatalog()) add(Option("Manage GameNative") { gameNative.show() })
-            artwork?.let { add(Option("Artwork") { it.edit(entry) }) }
+            artwork?.let { add(Option("Artwork") { it.open(entry) }) }
             add(Option("Back to library") { back() })
             return@buildList
         }
@@ -324,7 +324,7 @@ class Session(
             add(Option("Open app") { playCopy(entry) })
             if (library.shelves.members(entry.id).size > 1) add(Option("Choose copy") { menus.copies(entry) })
         }
-        artwork?.let { add(Option("Artwork") { it.edit(entry) }) }
+        artwork?.let { add(Option("Artwork") { it.open(entry) }) }
         add(Option("Collections") { menus.collections(entry) })
         add(Option("Organize") { menus.organize(entry) })
         if (entry.file != null) add(Option("Emulator", library.choices.resolve(entry.id, entry.system, extension = entry.file.main.ext)?.summary ?: "Ask") {

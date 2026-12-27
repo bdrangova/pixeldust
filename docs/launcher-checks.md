@@ -186,3 +186,4 @@ Run `make art-fixture` and install the isolated Art Test APK only on your test d
 - The fixture delays cache sizing by one second. After a cold start, open Artwork settings and press Back while loading. Check that the prior page stays visible. Reopening after a completed measurement should reuse it until a change.
 - Confirm Clear cache and press Back during the two-second fixture delay. There is no Cancel action after confirmation. The downloaded image should disappear without restarting. Local and pinned art should remain.
 - Remove the test app and sample files. Repeat on one and two displays before a physical pass.
+- With an unrelated app selected, open Settings → Artwork → Fill missing artwork and review a game. Both Back and **Back to missing artwork** should restore the list with that game focused. Save an image, then return and confirm that game drops out. After the last save, expect Artwork settings with no missing games.
