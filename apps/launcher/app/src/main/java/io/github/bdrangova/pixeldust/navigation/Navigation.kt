@@ -1,6 +1,7 @@
 package io.github.bdrangova.pixeldust.navigation
 
 import io.github.bdrangova.pixeldust.library.GAME_NATIVE
+import io.github.bdrangova.pixeldust.library.GAME_HUB
 import io.github.bdrangova.pixeldust.library.Section
 import io.github.bdrangova.pixeldust.library.ViewSpec
 import kotlinx.serialization.Serializable
@@ -26,6 +27,7 @@ data class Cursor(
     val title: String? = null,
     val base: ViewSpec = ViewSpec(),
 ) {
+    val inGameHub get() = section == Section.Library && parent == Section.Systems && base.system == GAME_HUB
     val inGameNative get() = section == Section.Library && parent == Section.Systems && base.system == GAME_NATIVE
     val tab get() = if (section == Section.Library) parent else section
     val scope get() = if (section == Section.Library) title ?: base.label else section.name
@@ -64,7 +66,7 @@ data class Navigation(
         when (it) {
             HeaderAction.Settings -> true
             HeaderAction.Switch -> dual
-            HeaderAction.New -> !details(pane) && (cursors[pane].section == Section.Collections || cursors[pane].inGameNative)
+            HeaderAction.New -> !details(pane) && (cursors[pane].section == Section.Collections || cursors[pane].inGameNative || cursors[pane].inGameHub)
             else -> !details(pane)
         }
     }

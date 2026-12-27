@@ -104,7 +104,7 @@ private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boole
                         Spacer(Modifier.weight(1f))
                     }
                     val label = when (action) {
-                        HeaderAction.New -> if (cursor.inGameNative) "+ Link" else "+ New"
+                        HeaderAction.New -> if (cursor.inGameNative || cursor.inGameHub) "+ Link" else "+ New"
                         HeaderAction.Switch -> when {
                             !enabled -> "In use"
                             compact -> "⇄"

@@ -10,6 +10,8 @@ private fun card(name: String, kind: String, spec: ViewSpec, count: Int) =
 
 internal fun Entry.isGameNativeCatalog() = directory?.view?.system == GAME_NATIVE && directory.kind == "System"
 
+internal fun gameHubCard() = card(GAME_HUB, "System", ViewSpec(system = GAME_HUB, role = Role.Game), 0)
+
 internal fun gameNativeCard() = card(GAME_NATIVE, "System", ViewSpec(system = GAME_NATIVE, role = Role.Game), 0)
 
 fun Shelves.systems(entries: List<Entry>): List<Entry> {

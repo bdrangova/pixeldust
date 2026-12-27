@@ -47,14 +47,20 @@ class Catalog(private val context: Context) {
                         (pkg.publisher() ?: return@mapNotNull null) to pkg.lastUpdateTime
                     }
                 } catch (_: PackageManager.NameNotFoundException) { return@mapNotNull null }
+                val hub = if (info.packageName == GAME_HUB_PACKAGE) try {
+                    val pkg = pm.signedPackage(info.packageName)
+                    if (pkg.publisher() != signer) return@mapNotNull null
+                    PcClient(signer, pkg.versionName ?: pkg.longVersionCode.toString(), false)
+                } catch (_: PackageManager.NameNotFoundException) { return@mapNotNull null }
+                else null
                 val native = client?.takeIf { info.packageName == GAME_NATIVE_PACKAGE && it.publisher == signer }
                 val role = when {
-                    native != null -> Role.Utility
+                    native != null || hub != null -> Role.Utility
                     info.applicationInfo.category == ApplicationInfo.CATEGORY_GAME -> Role.Game
                     else -> Role.App
                 }
                 Entry(identity(component, signer), result.loadLabel(pm).toString().trim().ifBlank { info.name },
-                    role, revision = revision, gameNative = native)
+                    role, revision = revision, gameNative = native, gameHub = hub)
             }.distinctBy { it.id }.sortedWith(compareBy({ it.title.lowercase() }, { it.id }))
     }
 

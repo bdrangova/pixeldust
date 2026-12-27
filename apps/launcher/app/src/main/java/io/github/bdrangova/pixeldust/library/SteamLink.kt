@@ -3,25 +3,34 @@ package io.github.bdrangova.pixeldust.library
 import java.net.URI
 import kotlinx.serialization.Serializable
 
+const val GAME_HUB = "GameHub"
+internal const val GAME_HUB_PACKAGE = "com.xiaoji.egggame"
 const val GAME_NATIVE = "GameNative"
 
-data class GameNativeClient(val publisher: String, val version: String, val supportsLaunch: Boolean)
+data class PcClient(val publisher: String, val version: String, val supportsLaunch: Boolean)
 
 @Serializable
-data class SteamLink(val appId: Int, val title: String, val publisher: String) {
+data class SteamLink(
+    val appId: Int,
+    val title: String,
+    val publisher: String,
+    val viaHub: Boolean = false,
+    val otherPublisher: String? = null,
+) {
+    val system get() = if (viaHub) GAME_HUB else GAME_NATIVE
     val id get() = "steam:$appId"
 
-    fun problem(client: GameNativeClient?): String? = when {
+    fun problem(client: PcClient?): String? = when {
         appId <= 0 -> "Invalid Steam app ID"
-        client == null -> "Install or enable GameNative"
-        client.publisher != publisher -> "GameNative publisher changed"
-        !client.supportsLaunch -> "GameNative cannot accept title links"
+        client == null -> "Install or enable $system"
+        client.publisher != publisher -> "$system publisher changed"
+        !viaHub && !client.supportsLaunch -> "GameNative cannot accept title links"
         else -> null
     }
 
-    fun entry(client: GameNativeClient?) = Entry(
+    fun entry(client: PcClient?) = Entry(
         id, title, Role.Game, available = problem(client) == null, steam = this,
-        source = "GameNative · Steam $appId · " + (problem(client) ?: "Linked"),
+        source = "$system · Steam $appId · " + (problem(client) ?: if (viaHub) "Open client only" else "Linked"),
     )
 }
 

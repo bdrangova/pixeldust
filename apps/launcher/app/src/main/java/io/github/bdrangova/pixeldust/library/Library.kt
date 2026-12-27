@@ -30,13 +30,14 @@ data class Entry(
     val excluded: Boolean = false,
     val lastSource: String? = null,
     val directory: Directory? = null,
-    val gameNative: GameNativeClient? = null,
+    val gameNative: PcClient? = null,
     val steam: SteamLink? = null,
+    val gameHub: PcClient? = null,
 ) {
     val component get() = id.substringBefore('@')
     val iconKey get() = id to revision
     val androidApp get() = file == null && steam == null && directory == null
-    val system get() = if (steam != null) GAME_NATIVE else file?.system ?: "Android"
+    val system get() = steam?.system ?: file?.system ?: "Android"
     val subtitle get() = directory?.description ?: if (steam != null) source.orEmpty() else if (file == null) {
         if (available) component else "Unavailable · Reinstall the original app"
     } else listOfNotNull(system, source, file.main.path,
@@ -86,6 +87,8 @@ class Library(private val store: LibraryStore) {
             }
         }
     }
+    val gameHubApp by derivedStateOf { installed.firstOrNull { it.gameHub != null } }
+    fun clientFor(link: SteamLink) = if (link.viaHub) gameHubApp?.gameHub else gameNativeApp?.gameNative
     val gameNativeApp by derivedStateOf { installed.firstOrNull { it.gameNative != null } }
 
     fun saveLink(link: SteamLink) {
@@ -110,7 +113,7 @@ class Library(private val store: LibraryStore) {
 
     private val roleEdits = mutableStateMapOf<String, Role>()
     val entries by derivedStateOf {
-        val found = installed + files + shelves.steamLinks.map { it.entry(gameNativeApp?.gameNative) }
+        val found = installed + files + shelves.steamLinks.map { it.entry(clientFor(it)) }
         val known = starred + shelves.retainedIds()
         val missing = known - found.map { it.id }.toSet()
         (found + missing.map(store::missing)).map { it.copy(role = roleEdits[it.id] ?: store.role(it)) }
@@ -122,12 +125,14 @@ class Library(private val store: LibraryStore) {
         // Retained launcher aliases lose their detection metadata on removal or icon changes.
         val clients = visible.filter {
             it.androidApp && Role.System in shelves.roles(it) && it.gameNative == null &&
-                it.component.substringBefore('/') != GAME_NATIVE_PACKAGE
+                it.component.substringBefore('/') !in setOf(GAME_NATIVE_PACKAGE, GAME_HUB_PACKAGE)
         }
         val cards = shelves.systems(entries).toMutableList()
-        if ((gameNativeApp != null || shelves.steamLinks.isNotEmpty()) && cards.none { it.isGameNativeCatalog() }) {
+        if ((gameNativeApp != null || shelves.steamLinks.any { !it.viaHub }) && cards.none { it.isGameNativeCatalog() }) {
             cards.add(gameNativeCard())
         }
+        if ((gameHubApp != null || shelves.steamLinks.any { it.viaHub }) &&
+            cards.none { it.directory?.view?.system == GAME_HUB }) cards.add(gameHubCard())
         (cards + clients).sortedBy { it.title.lowercase() }
     }
     private val collections by derivedStateOf { shelves.collections(entries) }

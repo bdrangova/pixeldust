@@ -3,7 +3,7 @@ package io.github.bdrangova.pixeldust.launch
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
-import io.github.bdrangova.pixeldust.library.GameNativeClient
+import io.github.bdrangova.pixeldust.library.PcClient
 import io.github.bdrangova.pixeldust.library.SteamLink
 import io.github.bdrangova.pixeldust.library.publisher
 import io.github.bdrangova.pixeldust.library.signedPackage
@@ -23,9 +23,9 @@ private fun PackageManager.gameActivity(): ComponentName? {
     return ComponentName(info.packageName, info.name)
 }
 
-internal fun PackageManager.gameNativeClient(activity: ComponentName? = gameActivity()): GameNativeClient? = try {
+internal fun PackageManager.gameNativeClient(activity: ComponentName? = gameActivity()): PcClient? = try {
     val pkg = signedPackage(GAME_NATIVE_PACKAGE)
-    pkg.publisher()?.let { GameNativeClient(it, pkg.versionName ?: pkg.longVersionCode.toString(), activity != null) }
+    pkg.publisher()?.let { PcClient(it, pkg.versionName ?: pkg.longVersionCode.toString(), activity != null) }
 } catch (_: PackageManager.NameNotFoundException) {
     null
 } catch (_: SecurityException) {
@@ -33,6 +33,7 @@ internal fun PackageManager.gameNativeClient(activity: ComponentName? = gameActi
 }
 
 internal fun PackageManager.gameNativeTarget(link: SteamLink): Intent? {
+    if (link.viaHub) return null
     val target = gameActivity() ?: return null
     if (link.problem(gameNativeClient(target)) != null) return null
     return gameRequest().setComponent(target)
