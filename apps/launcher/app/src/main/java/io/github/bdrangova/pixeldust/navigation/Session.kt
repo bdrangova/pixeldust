@@ -88,10 +88,11 @@ class Session(
         if (previous != null && previous.id != active()?.id) {
             when {
                 nav.sheet == Sheet.Details || (nav.sheet == null && nav.details(nav.owner)) -> {
-                    // A client change can remove a link from filtered results without any launch attempt.
-                    if (previous.steam != null) fail("This game left the current view. Check your library filters.")
-                    else fail("This entry left the current view. Check its availability before retrying.",
-                        previous.takeIf { it.directory == null })
+                    // Retry launches a specific copy. Never bypass a chooser, catalog or link repair.
+                    val direct = previous.directory == null && previous.steam == null &&
+                        library.shelves.catalog(previous) == null && library.shelves.members(previous.id).size == 1
+                    if (direct) fail("This entry left the current view. Check its availability before retrying.", previous)
+                    else fail("This entry left the current view. Check your library filters.")
                 }
                 nav.sheet == null -> nav = nav.copy(row = 0)
             }

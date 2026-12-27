@@ -177,6 +177,27 @@ class GameNativeTest {
         }
     }
 
+    @Test fun filteredSteamCopyLeavingDetailsCannotLaunchTheAndroidRoot() {
+        val root = Entry("other/Icon@signer", "Android game", Role.Game)
+        for (secondary in listOf(false, true)) with(start()) {
+            library.saveLink(link)
+            replace(listOf(root))
+            library.update(library.shelves.group(root.id, link.id))
+            results(Section.Games, ViewSpec(system = GAME_NATIVE, installed = false))
+            if (secondary) {
+                displays(true)
+                transfer()
+            } else act(Action.Details)
+            assertEquals("Choose copy", options()[nav.row].label)
+            replace(listOf(root, app))
+            assertNull(active())
+            act(Action.Open)
+            assertTrue(opened.isEmpty())
+            assertNull(nav.sheet)
+            library.update(library.shelves.split(root.id))
+        }
+    }
+
     @Test fun noSilentSwitchAfterRemovalPublisherChangeOrLossOfCapability() = with(start()) {
         library.saveLink(link)
         val game = library.items(Section.Games).single()
