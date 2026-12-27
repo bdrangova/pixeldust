@@ -259,6 +259,12 @@ class Session(
         Option("Back to library") { show(null) },
     )
 
+    // A filtered group can be unavailable even while its Android parent is installed.
+    fun detailSubtitle(entry: Entry) =
+        if (!entry.available && library.shelves.members(entry.id).size > 1)
+            "No matching copy is available · Choose copy to check each version"
+        else entry.subtitle
+
     fun details(entry: Entry) = buildList {
         entry.directory?.let {
             add(Option("Browse", it.description) { play(entry) })

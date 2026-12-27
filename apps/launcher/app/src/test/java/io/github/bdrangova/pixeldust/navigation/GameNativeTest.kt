@@ -198,6 +198,20 @@ class GameNativeTest {
         }
     }
 
+    @Test fun missingSteamCopyDoesNotTellPlayersToReinstallTheAndroidGame() = with(start()) {
+        val root = Entry("other/Icon@signer", "Android game", Role.Game)
+        library.saveLink(link)
+        replace(listOf(root))
+        library.update(library.shelves.group(root.id, link.id))
+        results(Section.Games, ViewSpec(system = GAME_NATIVE, installed = false))
+        val group = requireNotNull(active())
+        assertFalse(group.available)
+        assertFalse(detailSubtitle(group).contains("Reinstall"))
+        assertTrue(detailSubtitle(group).contains("Choose copy"))
+        assertEquals(root.component, detailSubtitle(library.items(Section.Games).single()))
+        assertTrue(detailSubtitle(link.entry(null)).contains("Install or enable GameNative"))
+    }
+
     @Test fun noSilentSwitchAfterRemovalPublisherChangeOrLossOfCapability() = with(start()) {
         library.saveLink(link)
         val game = library.items(Section.Games).single()
