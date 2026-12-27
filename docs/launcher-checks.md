@@ -176,3 +176,14 @@ With owner approval, upgrade Dev in place. Record the Android and client version
 - Favorite both the Hub receiver and a shortcut assigned to it. In Favorites, select the shortcut and choose **Details → Manage Steam link → Open GameHub**. On return the shortcut should stay selected. Check the same behavior after Retry. If the shortcut changed before retrying, reselect it first.
 - With only one Steam link, switch clients, restart Pixeldust PC Test and replace the original disposable receiver with one signed by a different test key. Switch back. Expect the publisher warning with **Cancel** focused. Repeat in the other direction. Never replace a real client.
 - Group another available copy under a Hub shortcut and uninstall the Hub test receiver. Both the grid and Details should offer **Choose copy**. Check that the chooser lists copies without launching one automatically.
+
+## Artwork recovery
+
+Run `make art-fixture` and install the isolated Art Test APK only on your test device. Use dummy input only. These checks do not require a provider account.
+
+- Choose a local image for one entry. While Android Files is foreground, use Android's background process kill on the test package (not force-stop), confirm the process exited, then select an image. Preview and save should still target the original entry.
+- Assign two other apps the Game role and enter the dummy key `review`. Fill missing artwork. The first title has three invalid images. The second has a malformed address, a broken image and then a teal square. Expect one skip and one save.
+- The fixture delays cache sizing by one second. After a cold start, open Artwork settings and press Back while loading. Check that the prior page stays visible. Reopening after a completed measurement should reuse it until a change.
+- Confirm Clear cache and press Back during the two-second fixture delay. There is no Cancel action after confirmation. The downloaded image should disappear without restarting. Local and pinned art should remain.
+- Remove the test app and sample files. Repeat on one and two displays before a physical pass.
+- With an unrelated app selected, open Settings → Artwork → Fill missing artwork and review a game. Both Back and **Back to missing artwork** should restore the list with that game focused. Save an image, then return and confirm that game drops out. After the last save, expect Artwork settings with no missing games.

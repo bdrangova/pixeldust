@@ -57,6 +57,20 @@ Use **Systems → GameHub → Link Steam game** to keep a shortcut in Games and 
 
 With both clients installed, choose **Details → Manage Steam link → Use GameHub** or **Use GameNative** and review the change. Saving moves just that shortcut between systems. Favorites and collection memberships stay with the Steam ID. If the chosen client disappears, repair the link or explicitly choose another client.
 
+## Artwork
+
+Choose **Details → Artwork → Choose local image** on a game, app or system. Preview the image and choose **Use artwork**. Pixeldust keeps its own copy. **Pin cover** protects the displayed image when you clear downloads. Unpin it before replacing it. Removing a local image reveals any downloaded cover, then the original app icon or title placeholder.
+
+**SteamGridDB is optional**. Add your personal [API key](https://www.steamgriddb.com/profile/preferences/api) in **Settings → Artwork**. The key stays in private app preferences excluded from Android backup. Remove it in the same menu. No key is required to browse offline or use existing art.
+
+1. Choose **Details → Artwork → Find artwork** for a Steam link or an existing match. For other titles, use **Search SteamGridDB** and confirm the game by name and year. Changing the artwork match leaves the launch ID unchanged.
+2. **Square** opens first. Use L1/R1 or tap a tab to switch between Square, Portrait, Landscape, Icon, Hero and Logo. Move through thumbnails with the D-pad and confirm to preview. Back restores the selected thumbnail. An empty tab leaves the other categories available.
+3. Choose **Use artwork** to set the tile. For a rectangular image, **Crop to square** lets you cycle through three positions or restore the full frame. **Saved artwork** offers the last downloaded choice in each format offline. A square crop of downloaded art keeps the original in its own category.
+4. **Settings → Artwork → Preferred artwork** changes the starting tab and the format for automatic downloads. **Fill missing artwork** previews the games without art. Start sends saved artwork IDs, Steam IDs or game titles to SteamGridDB. Missing formats and ambiguous matches are skipped. Pause takes effect after the current game. Cancel keeps completed downloads. Run again to fill remaining gaps.
+5. **Clear downloaded artwork** keeps pins, local copies and match IDs. Use **Forget match and cached artwork** on a title to reset its association. A timeout gets one retry. If the service rate limits requests, wait before trying again.
+
+For offline testing, `make art-fixture` builds `build/art-fixture/launcher.apk` with a separate application ID and synthetic responses. Use only dummy input. Enter `test`, search for `Twins`, choose 2010 and save the teal square. Check the broken second image, switch to Portrait, crop it and verify both formats under Saved artwork after restart. Dummy key `empty` gives an empty Square tab. Keys `invalid`, `slow` and `offline` simulate authentication, throttling and connection failures. The fixture cannot verify the live service.
+
 ## Build and check
 
 Use JDK 17 or Android Studio’s bundled JDK, Android SDK Platform 36, Build Tools 36.0.0, platform tools, Node.js 22.14 or newer within 22.x, pnpm 11.25.0, Python 3 and Make. Android 13 (API 33) is the minimum runtime. The first supported device is the AYN Thor.

@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import io.github.bdrangova.pixeldust.navigation.Session
@@ -21,6 +22,10 @@ internal fun ColumnScope.ActionPanel(session: Session, pane: Int, sheet: Sheet?,
     val entry = session.current(session.nav.browser(pane))
     val showEntry = sheet == Sheet.Details || sheet == null
     val options = if (showEntry) session.entryOptions(entry) else session.options()
+    if (sheet == Sheet.Menu) session.menus.page?.gallery?.let { gallery ->
+        key(gallery) { ArtworkGrid(session, gallery, options, enabled) }
+        return
+    }
     val state = rememberLazyListState()
     val owner = session.nav.owner == pane
     LaunchedEffect(session.nav.row, owner, sheet, session.menus.page) {
@@ -41,6 +46,11 @@ internal fun ColumnScope.ActionPanel(session: Session, pane: Int, sheet: Sheet?,
                     }
                 }
             } else {
+                if (sheet == Sheet.Menu && session.menus.page?.title == "Preview artwork") {
+                    session.artwork?.preview?.let {
+                        Image(it.asImageBitmap(), "Cover preview", Modifier.size(124.dp).artBackdrop(it))
+                    }
+                }
                 Text(when (sheet) {
                     Sheet.Menu -> session.menus.page?.hint.orEmpty()
                     Sheet.Error -> session.error

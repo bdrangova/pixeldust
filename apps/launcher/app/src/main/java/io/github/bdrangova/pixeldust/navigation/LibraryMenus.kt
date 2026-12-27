@@ -3,7 +3,9 @@ package io.github.bdrangova.pixeldust.navigation
 import androidx.compose.runtime.*
 import io.github.bdrangova.pixeldust.library.*
 
-data class Menu(val title: String, val hint: String, val options: List<Option>, val cancel: () -> Unit)
+data class Menu(val title: String, val hint: String, val options: List<Option>, val cancel: () -> Unit) {
+    internal var gallery: ArtGallery? = null
+}
 
 class LibraryMenus(private val session: Session, private val library: Library) {
     var page by mutableStateOf<Menu?>(null)
