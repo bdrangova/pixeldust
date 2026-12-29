@@ -31,6 +31,7 @@ Open **Settings → Personalize**. Cycle Palette and Grid density to change both
 
 - Choose Aurora, Sunset or a local still image. Pixeldust keeps a private copy. Game backgrounds take priority over system, section and global backgrounds in that order. Within a scope, a screen-specific choice wins. **Plain** blocks a broader wallpaper and **Inherit** removes that override.
 - **Preview** shows the draft on the connected displays. Confirm saves all changes together. Back returns to editing. Back again discards the draft. The preview disables library actions.
+- **Import theme** opens a [Pixeldust theme ZIP](packages/theme-contract/README.md). Preview the supplied look or keep your non-default palette, density, layout and style groups plus personal wallpapers and system images. Back from preview keeps the draft for editing. Discard changes to cancel. Saving replaces the previous Undo slot with your last saved look. Imported backgrounds work offline after deleting the ZIP. If an imported image fails, Pixeldust restores the previous look. When both looks share the missing image or Undo is unavailable, only the affected wallpaper assignments are cleared.
 - **Undo last save** restores the previous appearance, including after a restart. **Reset to defaults** previews the built-in layout before saving. Changing Appearance directly also counts as a save.
 - **Navigation** moves the bar to any edge. Choose a section to rename it, change its order or hide it. Leave a name blank to restore its original label. Keep at least one section visible. Hiding a tab preserves its library data. Start still opens Settings.
 - **Grid** adjusts columns, target tile width, artwork height and shape, spacing, fit or crop, and caption placement and alignment. Selecting a width returns columns to Auto. Each screen fits the requested layout to the available space.
@@ -38,8 +39,6 @@ Open **Settings → Personalize**. Cycle Palette and Grid density to change both
 - **Visual style** changes both displays. Choose System, Serif or Mono, adjust the focus outline and spacing, and try a Console or Pixel frame. Panel opacity applies over wallpaper. Minimal removes the header logo where shown. Panel adds a background to the bar.
 - Choose Keycap or Pill buttons, hide controller hints or hide the selection summary. The footer touch shortcut offers Details, Search or Settings. System and collection cards always keep a Details button alongside Search or Settings. Preview summarizes the footer choices above the grid’s lower edge. The controller still opens Details with Y and Settings with Start using default bindings. Settings and preview controls keep the built-in styling.
 - To replace a system card image, highlight it in Systems, then open **Settings → Personalize → System image**. Choose a local image, preview and save. A pinned cover stays visible until you unpin it. To edit the underlying artwork, choose **Use default** in System image and save. The change leaves games and smart collections alone.
-
-Portable theme packages are still planned.
 
 ## Library and runners
 
