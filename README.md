@@ -111,6 +111,8 @@ Open `apps/launcher` in Android Studio or use the repository root in a terminal.
 | `make check-workspace` | Install the locked workspace and validate shared examples and project instructions |
 | `make check-android` | Run Android checks independently |
 
+See [launcher releases](docs/launcher-releases.md) for public version numbers and the private signed upgrade rehearsal.
+
 ## Try a virtual Thor
 
 In Android Studio’s SDK Manager, install Android Emulator, Android SDK Command-line Tools (latest) and the standard Android 13 AOSP image for your CPU. Choose ARM64 on Apple Silicon or x86_64 on an Intel or AMD host. The scripts use the `default` image variant.

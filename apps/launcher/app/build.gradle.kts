@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "2.3.10"
 }
 
+val rehearsalCode = providers.gradleProperty("rehearsalCode").orElse("1").get().toInt()
+require(rehearsalCode in 1..2)
+
 android {
     namespace = "io.github.bdrangova.pixeldust"
     compileSdk = 36
@@ -21,6 +24,12 @@ android {
         debug {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+        }
+        create("rehearsal") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".rehearsal"
+            versionNameSuffix = "-rehearsal.$rehearsalCode"
         }
         create("homeProbe") {
             initWith(getByName("debug"))
@@ -59,4 +68,28 @@ val generateThemeCases by tasks.registering(Exec::class) {
 
 tasks.matching { it.name == "mergeDebugAndroidTestAssets" }.configureEach {
     dependsOn(generateThemeCases)
+}
+
+// Public versions change only when a release is prepared. Keep the existing
+// development package and its update sequence independent of that number.
+val releaseName = providers.fileContents(rootProject.layout.projectDirectory.file("VERSION"))
+    .asText.get().trimEnd('\r', '\n')
+androidComponents {
+    onVariants(selector().withBuildType("rehearsal")) { variant ->
+        variant.outputs.forEach { it.versionCode.set(rehearsalCode) }
+    }
+    beforeVariants(selector().withBuildType("release")) {
+        it.enable = releaseName != "unreleased"
+    }
+    onVariants(selector().withBuildType("release")) { variant ->
+        require(Regex("[1-9][0-9]{0,5}[.](0|[1-9][0-9]{0,3})").matches(releaseName)) {
+            "Expected a launcher version such as 2.1 in VERSION"
+        }
+        val (major, minor) = releaseName.split('.').map(String::toInt)
+        require(major <= 209999) { "Launcher version exceeds the Android version code range" }
+        variant.outputs.forEach { output ->
+            output.versionName.set(releaseName)
+            output.versionCode.set(major * 10000 + minor)
+        }
+    }
 }

@@ -14,9 +14,13 @@ import kotlinx.serialization.json.Json
 
 // Original installs use the unsuffixed files. Each activity stays bound to its
 // starting bank, including any final onPause writes after a restore.
-internal class BackupStore(private val context: Context) {
-    private val marker = File(context.noBackupFilesDir, "active-bank")
-    private val alternate = marker.exists() && marker.readText() == "1"
+private fun bankMarker(context: Context) = File(context.noBackupFilesDir, "active-bank")
+
+internal class BackupStore private constructor(private val context: Context, private val alternate: Boolean) {
+    constructor(context: Context) : this(context, bankMarker(context).let { it.exists() && it.readText() == "1" })
+
+    private val marker = bankMarker(context)
+    fun inactiveBank() = BackupStore(context, !alternate)
     private fun prefs(name: String, second: Boolean = alternate) =
         context.getSharedPreferences(if (second) "${name}_second" else name, 0)
     val library = prefs("library")

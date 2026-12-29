@@ -23,9 +23,9 @@ check-workspace:
 android:
 	cd apps/launcher && ./gradlew :app:assembleDebug
 
-check-android: home-probe
+check-android: home-probe check-launcher-version
 	python3 -B tooling/test_home_probe.py
-	cd apps/launcher && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+	cd apps/launcher && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRehearsal
 
 avd:
 	./tooling/avd.sh create
@@ -62,3 +62,24 @@ theme-probe:
 .PHONY: home-probe
 home-probe:
 	cd apps/launcher && ./gradlew :app:assembleHomeProbe
+
+.PHONY: launcher-version launcher-major launcher-minor check-launcher-version launcher-release
+
+launcher-version:
+	python3 tooling/launcher_version.py show
+
+launcher-major launcher-minor:
+	python3 tooling/launcher_version.py $(@:launcher-%=%)
+
+check-launcher-version: launcher-version
+	python3 -B -m unittest discover -s tooling -p 'test_launcher_version.py'
+	python3 -B -m unittest discover -s tooling -p 'test_rehearsal.py'
+
+launcher-release: check-launcher-version
+	python3 tooling/launcher_version.py check
+	cd apps/launcher && ./gradlew :app:assembleRelease
+	python3 tooling/launcher_version.py check --apk apps/launcher/app/build/outputs/apk/release/app-release-unsigned.apk
+
+.PHONY: rehearsal
+rehearsal:
+	python3 -B tooling/rehearsal.py

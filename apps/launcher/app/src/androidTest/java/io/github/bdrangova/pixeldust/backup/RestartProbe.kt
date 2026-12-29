@@ -51,9 +51,16 @@ class RestartProbe {
                 assertTrue(store.preferences.favorites().isEmpty())
                 assertNull(store.preferences.sources().single().mapping)
                 assertFalse(store.personal.contains("looks"))
+                val next = store.inactiveBank()
+                assertEquals(setOf("new"), next.preferences.favorites())
+                assertEquals("Arcade", next.preferences.sources().single().mapping)
+                assertTrue(next.library.edit().putBoolean("validated", true).commit())
+                assertFalse(BackupStore(context).library.contains("validated"))
                 store.activate()
             }
             "verify" -> {
+                assertTrue(store.library.getBoolean("validated", false))
+                assertFalse(store.inactiveBank().library.contains("validated"))
                 assertEquals(listOf("new"), store.preferences.shelves().recent)
                 assertTrue(store.preferences.mapping().reverseDetails)
                 assertEquals(setOf("new"), store.preferences.favorites())
