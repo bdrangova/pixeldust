@@ -22,6 +22,11 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
         }
+        create("homeProbe") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".homeprobe"
+            matchingFallbacks += "debug"
+        }
     }
     buildFeatures { compose = true }
     compileOptions {

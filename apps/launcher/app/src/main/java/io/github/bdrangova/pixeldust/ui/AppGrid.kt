@@ -18,6 +18,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import io.github.bdrangova.pixeldust.HomeObserver
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
@@ -203,6 +205,11 @@ private fun Tile(session: Session, entry: Entry, grid: Grid, directory: Boolean,
     val c = LocalPalette.current
     val favorite = entry.id in session.favorites
     val focused = chosen && owner
+    if (focused) {
+        val view = LocalView.current
+        val observer = view.context.applicationContext as? HomeObserver
+        if (observer != null) SideEffect { observer.focused(view, entry.id, session.items(session.nav.owner).size) }
+    }
     val style = session.layout
     Box(Modifier.height(grid.tile.dp).ring(focused).clip(RoundedCornerShape(11.dp))
         .background(if (chosen) c.raised else c.surface)
