@@ -1,0 +1,10 @@
+{
+  "version": 1, "name": "Twilight", "author": "Pixeldust", "revision": 1,
+  "required": ["grid", "style", "wallpapers"], "optional": ["motion", "audio"],
+  "look": {
+    "palette": "Night", "density": "Compact",
+    "walls": { "Both:global": "assets/sky.png", "Companion:global": "Sunset" },
+    "layout": { "edge": "Bottom", "columns": 4, "caption": "Off", "gap": 8 },
+    "styling": { "font": "Mono", "focus": "Bold", "frame": "Pixel", "shortcut": "Search" }
+  }
+}

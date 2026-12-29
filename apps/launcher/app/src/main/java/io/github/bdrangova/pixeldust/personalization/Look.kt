@@ -23,7 +23,7 @@ internal fun wallpaperTargets(cursor: Cursor, entry: Entry?, shelves: Shelves, l
     return scopes(cursor.tab.name, system, game?.id, game?.title, layout.label(cursor.tab))
 }
 
-internal val wallpaperName = Regex("wall-?[0-9]+[.]img")
+internal val wallpaperName = Regex("(wall|theme)-?[0-9]+[.]img")
 
 internal fun scopes(section: String, system: String?, game: String?, title: String?, sectionLabel: String = section) = buildList {
     add(Scope("global", "Everywhere"))
@@ -61,5 +61,13 @@ internal data class Looks(val current: Look, val previous: Look? = null) {
         .flatMap { it.walls.values + it.systemImages.values }.filter(wallpaperName::matches).toSet()
 
     fun apply(next: Look) = if (current == next) this else Looks(next, current)
+    fun recoverImage(name: String): Looks {
+        if (name !in current.walls.values) return this
+        if (previous != null && name !in previous.walls.values) return undo()
+        // A later edit can leave both snapshots pointing at the same lost image.
+        fun Look.repaired() = copy(walls = walls.filterValues { it != name })
+        return Looks(current.repaired(), previous?.repaired())
+    }
+
     fun undo() = previous?.let { Looks(it) } ?: this
 }

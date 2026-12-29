@@ -139,6 +139,7 @@ internal class Personalization(
                 persist(saved.undo())
                 session.show(null)
             })
+            add(Option("Import theme", "ZIP") { pick("theme") })
             add(Option("Reset to defaults", "Preview") { updateDraft(Look()); preview() })
             add(Option("Discard changes") { discard() })
         }) { discard() }
@@ -146,10 +147,10 @@ internal class Personalization(
 
     private fun pick(slot: String) {
         pending = slot
-        try { picker.launch(arrayOf("image/*")) }
+        try { picker.launch(arrayOf(if (slot == "theme") "application/zip" else "image/*")) }
         catch (_: android.content.ActivityNotFoundException) {
             pending = null
-            editor("Image picker unavailable")
+            editor(if (slot == "theme") "Theme picker unavailable" else "Image picker unavailable")
         }
     }
 
@@ -264,10 +265,70 @@ internal class Personalization(
         }
     }
 
+    private fun importTheme(uri: android.net.Uri) {
+        showPage("Import theme", "Checking package…", emptyList()) { editor() }
+        val page = menus.page
+        activity.lifecycleScope.launch {
+            val files = mutableListOf<File>()
+            var delivered = false
+            try {
+                val theme = withContext(Dispatchers.IO) {
+                    require(uri.scheme == "content")
+                    activity.contentResolver.openInputStream(uri)!!.use { input ->
+                        readTheme(input, activity.cacheDir) { bytes ->
+                            ensureActive()
+                            decode(bytes, 1920).recycle()
+                            folder.mkdirs()
+                            val file = File.createTempFile("theme", ".img", folder)
+                            files.add(file)
+                            file.writeBytes(bytes)
+                            file.name
+                        }
+                    }
+                }
+                if (menus.page !== page || session.nav.sheet != Sheet.Menu) return@launch
+                fun finish(value: Look?) {
+                    if (value != null) updateDraft(value)
+                    val keep = saved.files(draft)
+                    files.filterNot { it.name in keep }.forEach { it.delete() }
+                    if (value == null) editor() else preview()
+                }
+                val owner = draft
+                val groups = buildList {
+                    if (owner.palette != Look().palette) add("palette")
+                    if (owner.density != Density.Standard) add("density")
+                    if (owner.layout != Layout()) add("layout")
+                    if (owner.styling != Styling()) add("style")
+                    if (owner.walls.isNotEmpty()) add("walls")
+                    if (owner.systemImages.isNotEmpty()) add("icons")
+                }
+                showPage(theme.name, "${theme.author} · r${theme.revision}. ${theme.fallbackNotice}Save keeps one Undo.", buildList {
+                    add(Option("Preview theme", "Replace look") { finish(theme.look) })
+                    if (groups.isNotEmpty()) add(Option("Keep overrides", groups.joinToString()) {
+                        finish(theme.look.keepOverrides(owner))
+                    })
+                    add(Option("Cancel") { finish(null) })
+                }) { finish(null) }
+                delivered = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (menus.page === page && session.nav.sheet == Sheet.Menu) {
+                    editor((error as? ThemeError)?.message ?: "Invalid theme ZIP, layout or image. No changes applied.")
+                }
+            } finally {
+                if (!delivered) {
+                    withContext(NonCancellable + Dispatchers.IO) { files.forEach { it.delete() } }
+                }
+            }
+        }
+    }
+
     private val picker = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val slot = pending ?: return@registerForActivityResult
         pending = null
         if (uri == null) return@registerForActivityResult editor()
+        if (slot == "theme") return@registerForActivityResult importTheme(uri)
         showPage("Image", "Reading image…", emptyList()) { editor() }
         val page = menus.page
         activity.lifecycleScope.launch {
@@ -317,5 +378,15 @@ internal class Personalization(
     fun load(name: String, maxEdge: Int = 1920) = runCatching {
         require(name.matches(wallpaperName))
         decode(File(folder, name).readBytes(), maxEdge)
+    }.onFailure {
+        if (name.startsWith("theme")) activity.lifecycleScope.launch {
+            if (name in saved.current.walls.values) {
+                persist(saved.recoverImage(name))
+                editor("Theme image unavailable. Recovered your appearance.")
+            } else if (name in draft.walls.values) {
+                updateDraft(saved.current)
+                editor("Theme image unavailable. Preview cancelled.")
+            }
+        }
     }.getOrNull()
 }
