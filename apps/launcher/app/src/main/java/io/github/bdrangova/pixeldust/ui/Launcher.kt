@@ -1,6 +1,7 @@
 package io.github.bdrangova.pixeldust.ui
 
 import android.view.Window
+import io.github.bdrangova.pixeldust.personalization.Edge
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -68,27 +69,25 @@ fun Launcher(session: Session, window: Window, secondary: Boolean, catalog: Cata
                 ) {
                     val detail = session.nav.details(pane)
                     val overlay = !preview && owner && sheet != null
-                    if (preview && owner) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Preview", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                            Chip("${session.mapping.back}  Edit", session::back, selected = true)
-                            Chip("${session.mapping.confirm}  Save", personal::savePreview, primary = true)
-                        }
-                    } else Header(session, pane, overlay, enabled)
-                    Column(Modifier.fillMaxSize().pointerInput(pane) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (event.changes.any { it.pressed && !it.previousPressed }) session.focus(pane)
+                    val edge = if (overlay || detail) Edge.Top else session.layout.edge
+                    if (edge == Edge.Top) Header(session, pane, overlay, enabled)
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        if (edge == Edge.Left) Rail(session, pane, enabled)
+                        Column(Modifier.weight(1f).fillMaxHeight().pointerInput(pane) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.changes.any { it.pressed && !it.previousPressed }) session.focus(pane)
+                                }
                             }
+                        }) {
+                            if (overlay || detail) ActionPanel(session, pane, if (overlay) sheet else null, enabled)
+                            else AppGrid(session, pane, enabled)
                         }
-                    }) {
-                        if (overlay || detail) {
-                            ActionPanel(session, pane, if (overlay) sheet else null, enabled)
-                        } else {
-                            AppGrid(session, pane, enabled)
-                        }
+                        if (edge == Edge.Right) Rail(session, pane, enabled)
                     }
+                    if (edge == Edge.Bottom) Header(session, pane, overlay, enabled)
+                    if (preview && owner && (detail || session.current(pane) == null)) PreviewActions(session)
                 }
             }
         }
@@ -96,9 +95,26 @@ fun Launcher(session: Session, window: Window, secondary: Boolean, catalog: Cata
 }
 
 @Composable
+private fun Rail(session: Session, pane: Int, enabled: Boolean) {
+    val cursor = session.displayNav.cursors[pane]
+    Column(Modifier.width(108.dp).fillMaxHeight().verticalScroll(rememberScrollState(), enabled = enabled),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        session.displayNav.headerActions(pane, session.dual, session.layout.tabs).forEach { action ->
+            val label = when (action) {
+                HeaderAction.New -> if (cursor.inGameNative || cursor.inGameHub) "+ Link" else "+ New"
+                HeaderAction.Switch -> if (enabled) "Switch" else "In use"
+                else -> action.tab?.let(session.layout::label) ?: action.name
+            }
+            HeaderButton(session, pane, action, label, compact = true, primary = cursor.tab == action.tab,
+                selected = action == HeaderAction.Switch && pane == session.nav.owner)
+        }
+    }
+}
+
+@Composable
 private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boolean) {
     val c = LocalPalette.current
-    val cursor = session.nav.cursors[pane]
+    val cursor = session.displayNav.cursors[pane]
     val detail = session.nav.details(pane)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 790.dp * LocalDensity.current.fontScale
@@ -121,7 +137,7 @@ private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boole
                 Spacer(Modifier.weight(1f))
                 Chip("${session.mapping.back}  Back", session::back, selected = true)
             } else {
-                val actions = session.nav.headerActions(pane, session.dual)
+                val actions = session.displayNav.headerActions(pane, session.dual, session.layout.tabs)
                 actions.forEach { action ->
                     if (action == HeaderAction.Search || (detail && action == HeaderAction.Switch)) {
                         Spacer(Modifier.weight(1f))
@@ -139,7 +155,7 @@ private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boole
                             shortLabels -> "Settings"
                             else -> "Start  ·  Settings"
                         }
-                        else -> action.name
+                        else -> action.tab?.let(session.layout::label) ?: action.name
                     }
                     HeaderButton(session, pane, action, label, compact, primary = cursor.tab == action.tab,
                         selected = action == HeaderAction.Switch && pane == session.nav.owner)
@@ -170,7 +186,7 @@ private fun HeaderButton(
                 drawLine(ink, center * 1.12f, center * 1.4f, 2.dp.toPx())
             }
         } else {
-            Box(Modifier.semantics { contentDescription = action.name }) {
+            Box(Modifier.semantics { contentDescription = if (action.tab != null) label else action.name }) {
                 Chip(label, click, selected, primary, compact)
             }
         }
@@ -198,4 +214,14 @@ private fun Wallpaper(
         bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
     Box(Modifier.fillMaxSize().background(palette.canvas.copy(alpha = if (dark) 0.61f else 0.72f)))
+}
+
+@Composable
+internal fun PreviewActions(session: Session, modifier: Modifier = Modifier) {
+    val personal = session.personal ?: return
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Preview", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+        Chip("${session.mapping.back}  Edit", session::back, selected = true)
+        Chip("${session.mapping.confirm}  Save", personal::savePreview, primary = true)
+    }
 }

@@ -32,9 +32,9 @@ internal class Personalization(
     val previewing get() = session.nav.sheet == Sheet.Menu && previewPage != null && menus.page === previewPage
     val visible get() = if (previewing) draft else saved.current
 
-    fun targets(pane: Int): List<Scope> {
+    fun targets(pane: Int, layout: Layout = visible.layout): List<Scope> {
         val browser = session.nav.browser(pane)
-        return wallpaperTargets(session.nav.cursors[browser], session.current(browser), session.library.shelves)
+        return wallpaperTargets(session.displayNav.cursors[browser], session.current(browser), session.library.shelves, layout)
     }
 
     private fun choices(): List<Scope> {
@@ -42,7 +42,7 @@ internal class Personalization(
             Screen.Both -> session.nav.owner
             else -> session.nav.pane(screen == Screen.Companion, session.dual)
         }
-        return targets(pane)
+        return targets(pane, draft.layout)
     }
 
     private var activePage: Menu? = null
@@ -73,6 +73,8 @@ internal class Personalization(
     private fun persist(value: Looks) {
         prefs.edit { putString("looks", Json.encodeToString(value)) }
         updateDraft(value.current, value)
+        session.applyTabs(value.current.layout)
+        session.save()
     }
 
     private fun updateDraft(next: Look, history: Looks = saved) {
@@ -91,6 +93,7 @@ internal class Personalization(
 
     private fun editor(note: String = "") {
         previewPage = null
+        scope = choices().firstOrNull { it.key == scope.key } ?: scope
         val slot = scope.slot(screen)
         val wall = draft.walls[slot]
         val name = when (wall) {
@@ -98,7 +101,7 @@ internal class Personalization(
             "Aurora", "Sunset", "Plain" -> wall
             else -> "Local image"
         }
-        showPage("Personalize", note.ifEmpty { "Palette and density apply to both screens. Screen and scope set the wallpaper." }, buildList {
+        showPage("Personalize", note.ifEmpty { "Layout and palette apply to both screens. Screen and scope set the wallpaper." }, buildList {
             add(Option("Preview", if (session.dual) "Both screens" else "Main screen") { preview() })
             add(Option("Palette", draft.palette.name) { draft = draft.copy(palette = next(draft.palette)); editor() })
             add(Option("Grid density", draft.density.name) { draft = draft.copy(density = next(draft.density)); editor() })
@@ -126,6 +129,8 @@ internal class Personalization(
                         }
                     }) { editor() }
             })
+            add(Option("Navigation", draft.layout.edge.name) { navigation() })
+            add(Option("Grid", draft.layout.paging.name) { grid() })
             if (saved.previous != null) add(Option("Undo last save") {
                 persist(saved.undo())
                 session.show(null)
@@ -133,6 +138,65 @@ internal class Personalization(
             add(Option("Reset to defaults", "Preview") { updateDraft(Look()); preview() })
             add(Option("Discard changes") { discard() })
         }) { discard() }
+    }
+
+    private fun grid() {
+        val l = draft.layout
+        fun change(value: Layout) {
+            draft = draft.copy(layout = value)
+            grid()
+        }
+        fun cycle(value: Int, vararg choices: Int) = choices[(choices.indexOf(value) + 1) % choices.size]
+        fun size(value: Int) = if (value == 0) "Auto" else "$value dp"
+        showPage("Grid", "Automatic shows page buttons only when needed. Tile width sets automatic columns. Artwork shrinks to fit.", listOf(
+            Option("Scrolling", l.paging.name) { change(l.copy(paging = next(l.paging))) },
+            Option("Columns", if (l.columns == 0) "Auto" else l.columns.toString()) {
+                change(l.copy(columns = cycle(l.columns, 0, 2, 3, 4, 5, 6, 7, 8)))
+            },
+            Option("Tile width", size(l.width)) { change(l.copy(width = cycle(l.width, 0, 96, 128, 160, 192), columns = 0)) },
+            Option("Artwork height", size(l.height)) { change(l.copy(height = cycle(l.height, 0, 48, 64, 84, 112, 144))) },
+            Option("Artwork shape", l.shape.name) { change(l.copy(shape = next(l.shape))) },
+            Option("Spacing", "${l.gap} dp") { change(l.copy(gap = cycle(l.gap, 0, 4, 8, 12, 16))) },
+            Option("Artwork", if (l.crop) "Crop" else "Fit") { change(l.copy(crop = !l.crop)) },
+            Option("Captions", l.caption.name) { change(l.copy(caption = next(l.caption))) },
+            Option("Alignment", l.align.name) { change(l.copy(align = next(l.align))) },
+            Option("Preview") { preview() },
+        )) { editor() }
+    }
+
+    private fun navigation() {
+        val l = draft.layout
+        showPage("Navigation", "Choose a section to rename, move or hide. Settings stays available.", buildList {
+            add(Option("Position", l.edge.name) {
+                draft = draft.copy(layout = l.copy(edge = next(l.edge)))
+                navigation()
+            })
+            l.order.forEach { tab ->
+                add(Option(tab.name, if (tab in l.hidden) "Hidden" else l.label(tab)) { section(tab) })
+            }
+            add(Option("Preview") { preview() })
+        }) { editor() }
+    }
+
+    private fun section(tab: io.github.bdrangova.pixeldust.library.Section) {
+        val l = draft.layout
+        fun change(value: Layout) {
+            draft = draft.copy(layout = value)
+            navigation()
+        }
+        showPage(tab.name, "Leave the name blank to restore its original label. Keep at least one section visible.", buildList {
+            add(Option("Rename", l.label(tab)) {
+                menus.prompt("Section name", l.label(tab)) { input ->
+                    val name = input.trim().take(20).trimEnd { it.isHighSurrogate() }
+                    change(l.copy(labels = if (name.isBlank()) l.labels - tab else l.labels + (tab to name)))
+                }
+            })
+            add(Option("Move earlier") { change(l.move(tab, -1)) })
+            add(Option("Move later") { change(l.move(tab, 1)) })
+            if (tab in l.hidden || l.tabs.size > 1) {
+                add(Option(if (tab in l.hidden) "Show" else "Hide") { change(l.toggle(tab)) })
+            }
+        }) { navigation() }
     }
 
     private fun preview() {
@@ -202,6 +266,7 @@ internal class Personalization(
     }
 
     init {
+        session.applyTabs(saved.current.layout)
         (state?.getString("lookTarget") ?: pending)?.let {
             draft = Json.decodeFromString(state!!.getString("wallDraft")!!)
             screen = Screen.valueOf(it.substringBefore(':'))

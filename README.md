@@ -10,7 +10,7 @@ An Android launcher for the AYN Thor. The goal is to browse your library on one 
 
 ## Using the launcher
 
-Tap a tile to select it. Tap it again for details and role changes. Use Open or Play to launch. Change the second screen mode and swap the two panes in Settings. Tap Switch or press the physical Select button to transfer controller focus without swapping screens. Press Up from the first row to reach the header, then Left or Right and confirm. Press Down to return to the grid. With one screen all essential controls stay in the app.
+Tap a tile to select it. Tap it again for details and role changes. Use Open or Play to launch. Change the second screen mode and swap the two panes in Settings. Tap Switch or press the physical Select button to transfer controller focus without swapping screens. Move the D-pad toward the navigation bar from the nearest outer row or column. Move along the bar and confirm, or move back toward the grid. Linked details always use the top bar. With one screen all essential controls stay in the app.
 
 | Action | Controller default | Emulator keyboard |
 | --- | --- | --- |
@@ -32,12 +32,15 @@ Open **Settings → Personalize**. Cycle Palette and Grid density to change both
 - Choose Aurora, Sunset or a local still image. Pixeldust keeps a private copy. Game backgrounds take priority over system, section and global backgrounds in that order. Within a scope, a screen-specific choice wins. **Plain** blocks a broader wallpaper and **Inherit** removes that override.
 - **Preview** shows the draft on the connected displays. Confirm saves all changes together. Back returns to editing. Back again discards the draft. The preview disables library actions.
 - **Undo last save** restores the previous appearance, including after a restart. **Reset to defaults** previews the built-in layout before saving. Changing Appearance directly also counts as a save.
+- **Navigation** moves the bar to any edge. Choose a section to rename it, change its order or hide it. Leave a name blank to restore its original label. Keep at least one section visible. Hiding a tab preserves its library data. Start still opens Settings.
+- **Grid** adjusts columns, target tile width, artwork height and shape, spacing, fit or crop, and caption placement and alignment. Selecting a width returns columns to Auto. Each screen fits the requested layout to the available space.
+- **Scrolling** defaults to Continuous. Paged shows the page number and arrows to adjacent pages. Automatic adds those controls only when the grid overflows. Tap an arrow or use the D-pad to move past the current page’s first or last row.
 
-Detailed layout editing and portable theme packages are still planned.
+Portable theme packages are still planned.
 
 ## Library and runners
 
-- Use **Games → Systems → Collections → Favorites → Apps**. Press R1 to move right or L1 to move left, wrapping at either end. Tap a tab to jump to it. Each pane remembers its selection, scroll and filters per tab.
+- The default order is **Games → Systems → Collections → Favorites → Apps**. Press R1 to move right or L1 to move left, wrapping at either end and skipping hidden sections. Tap a tab to jump to it. Each pane remembers its selection, scroll and filters per tab.
 - **Games** includes imported titles and Android entries with the Game role. Open **Systems** to browse games by platform. **Apps** includes installed Android launchers, including Android games. Select a system or collection and press A, or tap its card. Back returns to that card.
 - Choose **Collections → + New** to create a manual or smart collection. Use **Details → Collections** on any title to add or remove a shortcut. Smart collections follow saved filters. For example, search Games for “Rally” and choose **Save smart collection** to follow every matching game.
 - The magnifying glass searches the current view. Choose **Show results** to apply changes or **Reset → Show results** to clear them. In Systems and Collections it searches card names. Inside a card it narrows that card’s contents. Find **All titles** and **Recently opened** under **Settings → Library settings**.
