@@ -187,3 +187,13 @@ Run `make art-fixture` and install the isolated Art Test APK only on your test d
 - Confirm Clear cache and press Back during the two-second fixture delay. There is no Cancel action after confirmation. The downloaded image should disappear without restarting. Local and pinned art should remain.
 - Remove the test app and sample files. Repeat on one and two displays before a physical pass.
 - With an unrelated app selected, open Settings → Artwork → Fill missing artwork and review a game. Both Back and **Back to missing artwork** should restore the list with that game focused. Save an image, then return and confirm that game drops out. After the last save, expect Artwork settings with no missing games.
+
+## Personalization
+
+- Record the current selection, favorites, roles and launch choices. Preview a different palette, density and wallpaper on one screen. Press Start in the editor and again in preview. Confirm the draft survives and only Save shows the confirm button. Tap a game during preview. Verify nothing launches. Back out twice and check the original layout.
+- Save, cold restart and undo. Confirm the original selections and library settings survive both changes.
+- In dual mode set a global background, then a different Main background. Switch between Linked and Independent and swap panes. Physical wallpaper targets should stay on their displays.
+- Check game, system, section and global precedence. Test Plain, Inherit and a local image after its source is removed. Keep Settings reachable via touch and Start.
+- In a disposable library, group a GameNative copy under an Android game. Open the group through Systems → GameNative. The editor should target GameNative and the game override should still use the group ID.
+- Import a local wallpaper and recreate the activity in the editor and again in preview. Check the draft, scope and image. Replace and discard the image and check private wallpaper file counts before restarting. An image needed for Undo must survive.
+- With a harmless sample selected, confirm preview by controller while tapping Save. A late Save tap must never invoke the selected entry.

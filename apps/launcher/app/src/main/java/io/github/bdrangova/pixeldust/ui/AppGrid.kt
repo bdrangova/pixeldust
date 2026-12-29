@@ -79,14 +79,14 @@ internal fun ColumnScope.AppGrid(session: Session, pane: Int, enabled: Boolean) 
     val target = list.indexOf(entry)
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp)) {
         val directory = cursor.section == Section.Systems || cursor.section == Section.Collections
-        val tileWidth = if (directory) 164.dp else 124.dp
+        val tileWidth = if (directory) 164.dp else (session.personal?.visible?.density?.width ?: 124).dp
         val columns = (maxWidth / (tileWidth * LocalDensity.current.fontScale.coerceAtLeast(1f))).toInt().coerceAtLeast(1)
         SideEffect { session.columns[pane] = columns }
         key(cursor.section, cursor.view) {
             val state = rememberLazyGridState(cursor.position.first.coerceAtMost(list.lastIndex), cursor.position.offset)
             LaunchedEffect(state) {
                 snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
-                    .collect { (first, offset) -> session.scroll(pane, cursor.section, first, offset) }
+                    .collect { (first, offset) -> if (session.personal?.previewing != true) session.scroll(pane, cursor.section, first, offset) }
             }
             // On touch scroll, move the cursor to a visible tile when the fling settles.
             // Programmatic scrolls already have a selected destination.
@@ -98,12 +98,12 @@ internal fun ColumnScope.AppGrid(session: Session, pane: Int, enabled: Boolean) 
                             it.offset.y >= 0 && it.offset.y + it.size.height <= layout.viewportEndOffset
                         }
                         val tiles = visible.ifEmpty { layout.visibleItemsInfo }
-                        session.settleViewport(pane, cursor.section, tiles.map { it.key as String })
+                        if (session.personal?.previewing != true) session.settleViewport(pane, cursor.section, tiles.map { it.key as String })
                     }
                 }
             }
             LaunchedEffect(entry.id, target, columns, list.size, enabled) {
-                if (!enabled) return@LaunchedEffect
+                if (!enabled && session.personal?.previewing != true) return@LaunchedEffect
                 val layout = snapshotFlow { state.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
                 val tile = layout.visibleItemsInfo.firstOrNull { it.index == target && it.key == entry.id }
                 if (tile == null || tile.offset.y < 0 || tile.offset.y + tile.size.height > layout.viewportEndOffset) {
@@ -137,6 +137,7 @@ internal fun ColumnScope.AppGrid(session: Session, pane: Int, enabled: Boolean) 
             Text(caption,
                 color = c.quiet, fontSize = 14.sp)
         }
+        if (session.personal?.previewing == true) return@Row
         val star = if (entry.id in session.favorites) "★" else "☆"
         if (entry.directory == null) Chip("$star  ${session.mapping.star}", { if (enabled) session.toggle(entry) }, selected = true)
         Chip("${session.mapping.info}  Details", { if (enabled) session.show(Sheet.Details) }, selected = true)
@@ -157,7 +158,7 @@ private fun Tile(session: Session, entry: Entry, directory: Boolean, chosen: Boo
         .semantics { selected = chosen; stateDescription = if (focused) "Controller focus" else if (chosen) "Selected" else "" }
         .clickable(onClick = click).padding(8.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(entry, if (directory) 48.dp else 64.dp)
+            Icon(entry, if (directory) 48.dp else (session.personal?.visible?.density?.icon ?: 64).dp)
             Text(entry.title, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 17.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
             if (directory) {

@@ -22,7 +22,7 @@ class Controls(private val session: Session) {
             KEYCODE_BUTTON_X, KEYCODE_X -> if (first) session.act(session.mapping.action(Button.X))
             KEYCODE_BUTTON_Y, KEYCODE_Y -> if (first) session.act(session.mapping.action(Button.Y))
             KEYCODE_ESCAPE -> if (first) session.back()
-            KEYCODE_BUTTON_START, KEYCODE_MENU, KEYCODE_S -> if (first) {
+            KEYCODE_BUTTON_START, KEYCODE_MENU, KEYCODE_S -> if (first && session.personal?.editing != true) {
                 session.show(if (session.nav.sheet == Sheet.Settings) null else Sheet.Settings)
             }
             KEYCODE_BUTTON_SELECT, KEYCODE_F -> if (first) session.transfer()
