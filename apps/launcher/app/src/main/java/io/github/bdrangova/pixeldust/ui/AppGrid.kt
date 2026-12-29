@@ -5,6 +5,8 @@ import io.github.bdrangova.pixeldust.personalization.Caption
 import io.github.bdrangova.pixeldust.personalization.Density as GridDensity
 import io.github.bdrangova.pixeldust.personalization.Grid
 import io.github.bdrangova.pixeldust.personalization.Paging
+import io.github.bdrangova.pixeldust.personalization.Shortcut
+import io.github.bdrangova.pixeldust.navigation.HeaderAction
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -154,6 +156,7 @@ internal fun ColumnScope.AppGrid(session: Session, pane: Int, enabled: Boolean) 
     }
     HorizontalDivider(color = c.raised)
     // Keep the measured footer so preview and save paginate the same number of rows.
+    val styling = LocalStyling.current
     val preview = session.personal?.previewing == true && session.nav.owner == pane
     Box {
         val footer = if (preview) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier
@@ -161,7 +164,8 @@ internal fun ColumnScope.AppGrid(session: Session, pane: Int, enabled: Boolean) 
         val sized = if (session.layout.paging == Paging.Continuous) footer else footer.height(76.dp)
         Row(sized.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(Modifier.weight(1f).heightIn(max = 84.dp).verticalScroll(rememberScrollState()).padding(start = 6.dp)) {
+            if (!styling.details) Spacer(Modifier.weight(1f))
+            else Column(Modifier.weight(1f).heightIn(max = 84.dp).verticalScroll(rememberScrollState()).padding(start = 6.dp)) {
                 Text(entry.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 val status = if (entry.available) "${entry.role}  ·  ${target + 1} of ${list.size}" else "Unavailable"
                 val caption = entry.directory?.description ?: entry.lastSource?.let { "Last opened · $it  ·  $status" }
@@ -169,15 +173,28 @@ internal fun ColumnScope.AppGrid(session: Session, pane: Int, enabled: Boolean) 
                 Text(caption,
                     color = c.quiet, fontSize = 14.sp)
             }
-            val star = if (entry.id in session.favorites) "★" else "☆"
-            if (entry.directory == null) Chip("$star  ${session.mapping.star}", { if (enabled) session.toggle(entry) }, selected = true)
-            Chip("${session.mapping.info}  Details", { if (enabled) session.show(Sheet.Details) }, selected = true)
-            if (entry.available) {
-                val verb = session.primaryAction(entry, compact = true)
-                Chip("${session.mapping.confirm}  $verb", { if (enabled) session.play(entry) }, primary = true)
+            Row(Modifier.horizontalScroll(rememberScrollState(), enabled = enabled),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val star = if (entry.id in session.favorites) "★" else "☆"
+                if (entry.directory == null) Chip(if (styling.hints) "$star  ${session.mapping.star}" else star, { if (enabled) session.toggle(entry) }, selected = true)
+                styling.shortcuts(entry.directory != null).forEach { shortcut ->
+                    val label = if (shortcut == Shortcut.Details) styling.label(session.mapping.info.name, shortcut.name)
+                        else shortcut.name
+                    Chip(label, {
+                        if (enabled) when (shortcut) {
+                            Shortcut.Details -> session.show(Sheet.Details)
+                            Shortcut.Search -> session.headerAction(pane, HeaderAction.Search)
+                            Shortcut.Settings -> session.headerAction(pane, HeaderAction.Settings)
+                        }
+                    }, selected = true)
+                }
+                if (entry.available) {
+                    val verb = session.primaryAction(entry, compact = true)
+                    Chip(styling.label(session.mapping.confirm.name, verb), { if (enabled) session.play(entry) }, primary = true)
+                }
             }
         }
-        if (preview) PreviewActions(session, Modifier.matchParentSize())
+        if (preview) PreviewActions(session, Modifier.matchParentSize(), styling.footerSummary)
     }
 }
 

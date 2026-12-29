@@ -121,16 +121,20 @@ internal class Personalization(
                 }
                 showPage("Wallpaper", "Plain blocks a wider wallpaper. Inherit removes this override.",
                     options + Option("Choose local image") {
-                        pending = slot
-                        try { picker.launch(arrayOf("image/*")) }
-                        catch (_: android.content.ActivityNotFoundException) {
-                            pending = null
-                            editor("Image picker unavailable")
-                        }
+                        pick(slot)
                     }) { editor() }
             })
             add(Option("Navigation", draft.layout.edge.name) { navigation() })
             add(Option("Grid", draft.layout.paging.name) { grid() })
+            add(Option("Visual style", draft.styling.font.name) { styling() })
+            val system = targets(session.nav.owner).firstOrNull { it.key.startsWith("system:") }?.key?.removePrefix("system:")
+            add(Option("System image", system ?: "Select a system first") {
+                if (system == null) editor("Select a card in Systems before opening Personalize.")
+                else showPage("System image", "$system · Pinned covers stay visible until you unpin in Details → Artwork. Use default reveals the underlying artwork.", listOf(
+                    Option("Choose local image") { pick("icon:$system") },
+                    Option("Use default") { updateDraft(draft.systemImage(system, null)); editor() },
+                )) { editor() }
+            })
             if (saved.previous != null) add(Option("Undo last save") {
                 persist(saved.undo())
                 session.show(null)
@@ -138,6 +142,36 @@ internal class Personalization(
             add(Option("Reset to defaults", "Preview") { updateDraft(Look()); preview() })
             add(Option("Discard changes") { discard() })
         }) { discard() }
+    }
+
+    private fun pick(slot: String) {
+        pending = slot
+        try { picker.launch(arrayOf("image/*")) }
+        catch (_: android.content.ActivityNotFoundException) {
+            pending = null
+            editor("Image picker unavailable")
+        }
+    }
+
+    private fun styling() {
+        val s = draft.styling
+        fun change(value: Styling) {
+            draft = draft.copy(styling = value)
+            styling()
+        }
+        fun visibility(show: Boolean) = if (show) "Shown" else "Hidden"
+        showPage("Visual style", "Both displays. The touch shortcut changes the grid footer. Start always opens Settings while browsing.", listOf(
+            Option("Font", s.font.name) { change(s.copy(font = next(s.font))) },
+            Option("Focus", s.focus.name) { change(s.copy(focus = next(s.focus))) },
+            Option("Panel spacing", s.spacing.name) { change(s.copy(spacing = next(s.spacing))) },
+            Option("Header", s.header.name) { change(s.copy(header = next(s.header))) },
+            Option("Wallpaper panels", s.panels.name) { change(s.copy(panels = next(s.panels))) },
+            Option("Frame", s.frame.name) { change(s.copy(frame = next(s.frame))) },
+            Option("Button art", s.buttons.name) { change(s.copy(buttons = next(s.buttons))) },
+            Option("Touch shortcut", s.shortcut.name) { change(s.copy(shortcut = next(s.shortcut))) },
+            Option("Selection details", visibility(s.details)) { change(s.copy(details = !s.details)) },
+            Option("Button hints", visibility(s.hints)) { change(s.copy(hints = !s.hints)) },
+        )) { editor() }
     }
 
     private fun grid() {
@@ -234,7 +268,7 @@ internal class Personalization(
         val slot = pending ?: return@registerForActivityResult
         pending = null
         if (uri == null) return@registerForActivityResult editor()
-        showPage("Wallpaper", "Reading image…", emptyList()) { editor() }
+        showPage("Image", "Reading image…", emptyList()) { editor() }
         val page = menus.page
         activity.lifecycleScope.launch {
             var temporary: File? = null
@@ -250,7 +284,8 @@ internal class Personalization(
                     }
                 }
                 if (menus.page !== page || session.nav.sheet != Sheet.Menu) return@launch
-                updateDraft(draft.set(slot, file.name))
+                updateDraft(if (slot.startsWith("icon:")) draft.systemImage(slot.removePrefix("icon:"), file.name)
+                    else draft.set(slot, file.name))
                 temporary = null
                 editor("Image ready for preview")
             } catch (cancelled: CancellationException) {
@@ -279,8 +314,8 @@ internal class Personalization(
         }
     }
 
-    fun load(name: String) = runCatching {
+    fun load(name: String, maxEdge: Int = 1920) = runCatching {
         require(name.matches(wallpaperName))
-        decode(File(folder, name).readBytes(), 1920)
+        decode(File(folder, name).readBytes(), maxEdge)
     }.getOrNull()
 }

@@ -20,6 +20,7 @@ import io.github.bdrangova.pixeldust.navigation.Sheet
 internal fun ColumnScope.ActionPanel(session: Session, pane: Int, sheet: Sheet?, enabled: Boolean) {
     val c = LocalPalette.current
     val entry = session.current(session.nav.browser(pane))
+    val showSummary = sheet != null || LocalStyling.current.details
     val showEntry = sheet == Sheet.Details || sheet == null
     val options = if (showEntry) session.entryOptions(entry) else session.options()
     if (sheet == Sheet.Menu) session.menus.page?.gallery?.let { gallery ->
@@ -41,7 +42,7 @@ internal fun ColumnScope.ActionPanel(session: Session, pane: Int, sheet: Sheet?,
                     Icon(entry, 86.dp)
                     Column {
                         Text(entry.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text(session.detailSubtitle(entry),
+                        if (showSummary) Text(session.detailSubtitle(entry),
                             color = c.quiet, fontSize = 14.sp)
                     }
                 }
