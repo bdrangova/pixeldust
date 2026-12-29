@@ -10,7 +10,8 @@ import io.github.bdrangova.pixeldust.library.Section
 import io.github.bdrangova.pixeldust.navigation.*
 import kotlinx.coroutines.*
 
-class FolderController(private val host: ComponentActivity, private val session: Session) {
+class FolderController(private val host: ComponentActivity, private val session: Session,
+                       private val recover: (Source) -> Source) {
     private val reader = TreeReader(host.contentResolver)
     private val library = session.library
     private val menus = session.menus
@@ -29,7 +30,7 @@ class FolderController(private val host: ComponentActivity, private val session:
         }
         val existing = library.sources.find { it.tree == uri.toString() }
         val path = DocumentsContract.getTreeDocumentId(uri)
-        start(existing ?: Source(uri.toString(), path.substringAfterLast('/').substringAfterLast(':').ifBlank { path }))
+        start(existing ?: recover(Source(uri.toString(), path.substringAfterLast('/').substringAfterLast(':').ifBlank { path })))
     }
 
     private fun pick(source: Source? = null) {

@@ -16,8 +16,8 @@ internal class Personalization(
     private val activity: ComponentActivity,
     private val session: Session,
     state: Bundle?,
+    private val prefs: android.content.SharedPreferences,
 ) {
-    private val prefs = activity.getSharedPreferences("personalization", 0)
     private val folder = File(activity.noBackupFilesDir, "wallpapers")
     private val menus get() = session.menus
     private var saved by mutableStateOf(runCatching {

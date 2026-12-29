@@ -2,7 +2,7 @@
 
 An Android launcher for the AYN Thor. The goal is to browse your library on one or two screens, play a game and return to the same selection.
 
-**M4 · Personalization preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
+**M5 · Backup and restore preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
 
 <img src="docs/launcher.png" width="60%" alt="Apps grid on an Android 13 emulator"> <img src="docs/companion.png" width="38.75%" alt="Linked details on the companion screen">
 
@@ -85,6 +85,15 @@ Choose **Details → Artwork → Choose local image** on a game, app or system. 
 5. **Clear downloaded artwork** keeps pins, local copies and match IDs. Use **Forget match and cached artwork** on a title to reset its association. A timeout gets one retry. If the service rate limits requests, wait before trying again.
 
 For offline testing, `make art-fixture` builds `build/art-fixture/launcher.apk` with a separate application ID and synthetic responses. Use only dummy input. Enter `test`, search for `Twins`, choose 2010 and save the teal square. Check the broken second image, switch to Portrait, crop it and verify both formats under Saved artwork after restart. Dummy key `empty` gives an empty Square tab. Keys `invalid`, `slow` and `offline` simulate authentication, throttling and connection failures. The fixture cannot verify the live service.
+
+## Back up and restore
+
+Open **Settings → Backup and restore → Back up**. Choose whether to include recently opened titles, review the reconnect list and save a `.pdxb` file with Android’s picker. Keep this unencrypted file private. It can contain game names, folder identifiers and emulator choices.
+
+- Version 1 includes display and controller settings, favorite and hidden items, roles, collections, groups, Steam links, runner and folder rules, preferred artwork format and the current theme with wallpapers and system images.
+- Credentials, game files, saves, client data, installed apps, cover images, folder scans and Android permissions stay on the device. Use **Game folders** to grant access and rescan the original folders. Matching folder identifiers recover their rules. Reapply missing local and pinned covers through Artwork.
+- Choose **Restore** and select a trusted file. **Review changes** compares favorites and settings. Opened titles stay local unless you explicitly select **Replace**. The backup’s recording preference applies either way. Check **Remember opened items** under **Review changes** before confirming. Cancel leaves the library intact. **Replace and restart** replaces the listed settings and clears the previous theme Undo slot. Back up your current settings first.
+- The launcher checks the version, lengths, checksum and images before confirmation. It accepts up to 4 MiB of metadata and 256 images of up to 20 MiB each, with a combined payload limit of 128 MiB. A checksum detects accidental damage. It cannot identify the author of the file.
 
 ## Build and check
 
