@@ -35,6 +35,7 @@ class Session(
     val library = Library(prefs)
     internal var personal: io.github.bdrangova.pixeldust.personalization.Personalization? = null
     internal var artwork: io.github.bdrangova.pixeldust.art.Artwork? = null
+    internal var backups: io.github.bdrangova.pixeldust.backup.BackupMenus? = null
     val menus = LibraryMenus(this, library)
     internal val gameNative = SteamMenus(this, false)
     internal val gameHub = SteamMenus(this, true)
@@ -295,6 +296,7 @@ class Session(
         Option("Emulators") { menus.emulators() },
         artwork?.let { Option("Artwork", "SteamGridDB") { it.settings() } },
         Option("Library settings") { menus.settings() },
+        backups?.let { Option("Backup and restore") { it.open() } },
         Option("Android settings", run = androidSettings),
         if (offeredHome) Option("Choose Home app", "Android picker", chooseHome) else null,
         Option("Back to library") { show(null) },

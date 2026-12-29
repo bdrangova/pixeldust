@@ -23,7 +23,7 @@ import io.github.bdrangova.pixeldust.library.Entry
 import io.github.bdrangova.pixeldust.navigation.Controls
 import io.github.bdrangova.pixeldust.navigation.Session
 import io.github.bdrangova.pixeldust.sources.FolderController
-import io.github.bdrangova.pixeldust.storage.Preferences
+import io.github.bdrangova.pixeldust.backup.*
 import io.github.bdrangova.pixeldust.ui.Launcher
 import kotlinx.coroutines.*
 
@@ -41,11 +41,8 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val preferences = Preferences(
-            getSharedPreferences("library", MODE_PRIVATE),
-            getSharedPreferences("folder_index", MODE_PRIVATE),
-        )
-        session = Session(preferences,
+        val store = BackupStore(this)
+        session = Session(store.preferences,
             ::settings, ::chooseHome, ::open) { moveTaskToBack(true) }
         session.menus.prompt = { title, value, submit ->
             val input = android.widget.EditText(this).apply {
@@ -59,10 +56,11 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
             input.requestFocus()
         }
         session.artwork = io.github.bdrangova.pixeldust.art.Artwork(
-            this, session, savedInstanceState?.getString("artTarget"), savedInstanceState?.getBoolean("artBatch") == true,
+            this, session, store.library, savedInstanceState?.getString("artTarget"), savedInstanceState?.getBoolean("artBatch") == true,
         )
-        session.personal = io.github.bdrangova.pixeldust.personalization.Personalization(this, session, savedInstanceState)
-        folders = FolderController(this, session)
+        session.personal = io.github.bdrangova.pixeldust.personalization.Personalization(this, session, savedInstanceState, store.personal)
+        folders = FolderController(this, session, store::reconnect)
+        session.backups = BackupMenus(this, session, store, savedInstanceState)
         runners = RunnerController(this, session) { companionWindow?.display }
         session.menus.runner = runners::choose
         session.menus.emulators = runners::emulators
@@ -174,6 +172,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
 
     override fun onSaveInstanceState(outState: Bundle) {
         session.personal?.saveState(outState)
+        session.backups?.saveState(outState)
         outState.putString("artTarget", session.artwork?.picking)
         outState.putBoolean("artBatch", session.artwork?.reviewingBatch == true)
         super.onSaveInstanceState(outState)
@@ -205,6 +204,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
             val entries = withContext(Dispatchers.IO) { catalog.scan() }
             session.replace(entries)
             session.artwork?.deliverImage()
+            session.backups?.deliverExport()
             if (!session.launching) runners.refresh()
             folders.checkAccess()
         }

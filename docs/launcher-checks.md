@@ -216,3 +216,33 @@ Run `make art-fixture` and install the isolated Art Test APK only on your test d
 - In a disposable library, choose a local image for one system. Check the system card and linked icon after removing the source and restarting. Confirm games and a smart collection with the same system filter retain their artwork. Try Use default, Undo and discard. Verify only unreferenced private copies are removed.
 - With Search or Settings selected, confirm the preview reports the shortcut and both visibility choices. Save, then open a directory’s Details by touch without browsing. Check this on one screen and on the narrower independent grid.
 - On a disposable system card, pin a local cover, then save a different system image. Check that the pin stays visible on both screens. Unpin to reveal the system image. Verify Artwork explains how to restore the underlying cover and prevents hidden edits. Choose Use default in System image and save to reveal the original local cover.
+
+## Backup and restore
+
+Use a disposable library on both emulator layouts before testing on the Thor. Keep the owner’s real data out of test exports. Exercise both history choices and inspect the reconnect list. Export a favorite, a group, an emulator mapping and a theme image. Choose a different favorite and palette. Confirm Review changes distinguishes equal counts. Cancel once, then confirm and cold restart. Reconnect a synthetic folder and rescan it. Try a truncated copy and an unsupported version. Check both the original file and saved state after rejection.
+
+Build the instrumentation APK with `make theme-probe`. Install the matching debug and test APKs on the selected emulator. Set `SERIAL` to that emulator and run the following in Bash. The probes use separate preference files and private test directories.
+
+```bash
+set -eu
+pkg=io.github.bdrangova.pixeldust.dev
+probe() {
+    adb -s "${SERIAL:?}" shell am force-stop "$pkg"
+    adb -s "$SERIAL" shell am instrument -w \
+        -e class "io.github.bdrangova.pixeldust.backup.$1" -e phase "$2" \
+        "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | grep -F 'OK (1 test)'
+}
+probe BackupProbe storage
+probe RestartProbe stage
+probe RestartProbe publish
+probe RestartProbe verify
+```
+
+The storage probe checks exclusions, history, mappings and consecutive restores. Stage prepares a replacement without activating it. Publish checks the old state in a new process and switches banks. Verify checks the new state in another process and removes the test data. After an interrupted test run `probe RestartProbe clean` before uninstalling the test APK.
+
+### Backup regression checks
+
+- With a wallpaper staged on the restore screen, press Start or S. Confirm the preview stays open. Cancel, then check that the temporary copy is gone.
+- Restore a backup with a different recording preference. Check **Review changes → Remember opened items** and keep local opened titles. After restart, verify that the recording preference changed and the old list is intact.
+- Use a joined emoji in a personal tab name. Verify it survives export and restore. Imported public theme ZIPs retain their own label rules.
+- The storage probe also exercises declined history titles, disconnected folder rules, pinned system and collection cards, duplicate cover names and a damaged private image. The damaged image should stop export before the app opens its output stream.

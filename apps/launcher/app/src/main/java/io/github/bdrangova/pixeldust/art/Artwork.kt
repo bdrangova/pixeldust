@@ -14,7 +14,8 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.*
 
-internal class Artwork(private val activity: ComponentActivity, private val session: Session, target: String?,
+internal class Artwork(private val activity: ComponentActivity, private val session: Session,
+                       private val settings: android.content.SharedPreferences, target: String?,
                        fromBatch: Boolean) {
     var reviewingBatch = fromBatch
         private set
@@ -26,7 +27,7 @@ internal class Artwork(private val activity: ComponentActivity, private val sess
     private val prefs = activity.getSharedPreferences("artwork", 0)
     private val menus get() = session.menus
     private val key get() = prefs.getString("token", "").orEmpty()
-    private val preferred get() = ArtFormat.preferred(prefs.getString("format", null))
+    private val preferred get() = ArtFormat.preferred(settings.getString("format", prefs.getString("format", null)))
     private val api get() = SteamGrid(key)
     var picking: String? = target
         private set
@@ -307,7 +308,7 @@ internal class Artwork(private val activity: ComponentActivity, private val sess
             add(Option("Preferred artwork", preferred.name) {
                 menus.menu("Preferred artwork", "First tab and automatic downloads", ArtFormat.entries.map { format ->
                     Option(format.name, if (format == preferred) "Selected" else "") {
-                        prefs.edit().putString("format", format.name).apply()
+                        settings.edit().putString("format", format.name).apply()
                         settings()
                     }
                 }) { settings() }
