@@ -16,18 +16,18 @@ internal data class Scope(val key: String, val label: String) {
     fun slot(screen: Screen) = "${screen.name}:$key"
 }
 
-internal fun wallpaperTargets(cursor: Cursor, entry: Entry?, shelves: Shelves): List<Scope> {
+internal fun wallpaperTargets(cursor: Cursor, entry: Entry?, shelves: Shelves, layout: Layout = Layout()): List<Scope> {
     val game = entry?.takeIf { it.directory == null && Role.Game in shelves.roles(it) }
     // A group can be displayed under a system belonging to a different copy.
     val system = cursor.view.system ?: entry?.directory?.view?.system ?: game?.system
-    return scopes(cursor.tab.name, system, game?.id, game?.title)
+    return scopes(cursor.tab.name, system, game?.id, game?.title, layout.label(cursor.tab))
 }
 
 internal val wallpaperName = Regex("wall-?[0-9]+[.]img")
 
-internal fun scopes(section: String, system: String?, game: String?, title: String?) = buildList {
+internal fun scopes(section: String, system: String?, game: String?, title: String?, sectionLabel: String = section) = buildList {
     add(Scope("global", "Everywhere"))
-    add(Scope("tab:$section", section))
+    add(Scope("tab:$section", sectionLabel))
     if (system != null) add(Scope("system:$system", "System · $system"))
     if (game != null) add(Scope("game:$game", "Game · $title"))
 }
@@ -37,6 +37,7 @@ internal data class Look(
     val palette: Appearance = Appearance.System,
     val density: Density = Density.Standard,
     val walls: Map<String, String> = emptyMap(),
+    val layout: Layout = Layout(),
 ) {
     fun wall(scopes: List<Scope>, screen: Screen): String? =
         scopes.asReversed().firstNotNullOfOrNull { walls[it.slot(screen)] ?: walls[it.slot(Screen.Both)] }

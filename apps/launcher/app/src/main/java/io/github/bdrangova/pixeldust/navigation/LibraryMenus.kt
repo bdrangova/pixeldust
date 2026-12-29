@@ -61,10 +61,14 @@ class LibraryMenus(private val session: Session, private val library: Library) {
         val order = if (directory) listOf(Order.Alphabetical, Order.Reverse) else Order.entries
         fun change(next: ViewSpec) = filters(next, creating)
         val count = library.items(section, spec).size
-        val scope = if (creating) "All titles" else cursor.scope
+        val scope = when {
+            creating -> "All titles"
+            section == Section.Library -> cursor.scope
+            else -> session.layout.label(section)
+        }
         menu(if (creating) "New smart collection" else "Search & filter", "$scope  ·  $count results", buildList {
             val query = if (base.query.isEmpty()) spec.query else spec.within
-            val label = if (directory) "Search " + section.name.lowercase() else "Search titles"
+            val label = if (directory) "Search " + (session.layout.labels[section] ?: section.name.lowercase()) else "Search titles"
             add(Option(label, query.ifBlank { "Any" }) {
                 prompt(label, query) {
                     change(if (base.query.isEmpty()) spec.copy(query = it.trim()) else spec.copy(within = it.trim()))
@@ -98,7 +102,9 @@ class LibraryMenus(private val session: Session, private val library: Library) {
 
     private fun showCollection(name: String) {
         val card = library.items(Section.Collections).first { it.title == name }
-        session.results(Section.Collections, selectId = card.id)
+        if (Section.Collections in session.layout.hidden) {
+            session.browse(requireNotNull(card.directory).view, card.title, Section.Collections)
+        } else session.results(Section.Collections, selectId = card.id)
     }
 
     fun createCollection() {

@@ -1,5 +1,7 @@
 package io.github.bdrangova.pixeldust.navigation
 
+import io.github.bdrangova.pixeldust.personalization.Edge
+import io.github.bdrangova.pixeldust.personalization.Layout
 import androidx.compose.runtime.*
 import io.github.bdrangova.pixeldust.launch.LaunchGate
 import io.github.bdrangova.pixeldust.sources.Source
@@ -121,13 +123,16 @@ class Session(
         show(null)
         focus(i)
         nav = nav.edit(i) {
-            it.copy(section = Section.Library, parent = parent ?: it.tab, title = title, base = view).filter(view)
+            layout.browse(it, view, title, parent)
         }
         reconcile(null)
         save()
     }
 
     fun results(section: Section, view: ViewSpec = ViewSpec(), selectId: String? = null) {
+        if (section == Section.Games && section in layout.hidden) {
+            return browse(view.copy(role = Role.Game), layout.label(section), section)
+        }
         val i = nav.browser(nav.owner)
         show(null)
         focus(i)
@@ -147,12 +152,12 @@ class Session(
     fun save() = prefs.save(nav)
     // Scrolling only changes the cursor, never rebuild the search index for each pixel.
     private val panes = List(2) { index ->
-        val filter = derivedStateOf(structuralEqualityPolicy()) { nav.cursors[index].let { it.section to it.view } }
+        val filter = derivedStateOf(structuralEqualityPolicy()) { displayNav.cursors[index].let { it.section to it.view } }
         derivedStateOf { library.items(filter.value.first, filter.value.second) }
     }
     // A cached favorite or file must never stand in for an installed app still being scanned.
     fun items(index: Int) = if (loaded) panes[index].value else emptyList()
-    fun current(index: Int) = items(index).selection(nav.cursors[index].position.id)
+    fun current(index: Int) = items(index).selection(displayNav.cursors[index].position.id)
     fun active() = current(nav.browser(nav.owner))
     fun focus(pane: Int) { if (!launching) nav = nav.focus(pane) }
     fun transfer() { if (dual && !launching) nav = nav.transfer() }
@@ -212,6 +217,14 @@ class Session(
         show(null)
         save()
         open(target)
+    }
+
+    internal val layout get() = personal?.visible?.layout ?: Layout()
+
+    internal val displayNav get() = if (personal?.previewing == true) layout.project(nav) else nav
+
+    internal fun applyTabs(layout: Layout) {
+        nav = layout.project(nav)
     }
 
     fun section(index: Int, section: Section) {
@@ -353,15 +366,15 @@ class Session(
     }
 
     fun emptyOption(pane: Int): Option {
-        val cursor = nav.cursors[pane]
+        val cursor = displayNav.cursors[pane]
         return when {
             cursor.inGameHub -> Option(if (library.gameHubApp != null) "Link Steam game" else "GameHub setup") { gameHub.add() }
             cursor.inGameNative -> Option(if (library.gameNativeApp?.gameNative?.supportsLaunch == true)
                 "Link Steam game" else "GameNative setup") { gameNative.add() }
-            cursor.section == Section.Library -> Option("Back to " + cursor.tab.name) { results(cursor.tab, cursor.filters[cursor.tab] ?: ViewSpec()) }
+            cursor.section == Section.Library -> Option("Back to " + layout.label(cursor.tab)) { results(cursor.tab, cursor.filters[cursor.tab] ?: ViewSpec()) }
             cursor.view != ViewSpec() -> Option("Clear filters") { results(cursor.section) }
             cursor.section == Section.Collections -> Option("New collection") { menus.createCollection() }
-            cursor.section == Section.Favorites -> Option("Browse Apps") { results(Section.Apps) }
+            cursor.section == Section.Favorites && Section.Apps in layout.tabs -> Option("Browse " + layout.label(Section.Apps)) { results(Section.Apps) }
             cursor.section == Section.Apps -> Option("Settings") { show(Sheet.Settings) }
             else -> Option("Game folders") { menus.sources() }
         }
@@ -395,7 +408,7 @@ class Session(
             nav.details(nav.owner) -> focus(0)
             nav.cursors[nav.owner].section == Section.Library -> section(nav.owner, nav.cursors[nav.owner].tab)
             nav.owner == 1 && dual -> focus(0)
-            nav.cursors[nav.owner].section != Section.Apps -> section(nav.owner, Section.Apps)
+            nav.cursors[nav.owner].section != layout.home -> section(nav.owner, layout.home)
             else -> exit()
         }
     }
@@ -410,13 +423,15 @@ class Session(
         val i = nav.owner
         val list = items(i)
         val index = list.indexOfFirst { it.id == nav.cursors[i].position.id }.coerceAtLeast(0)
-        val atTop = if (nav.details(i)) nav.row == 0 else index < columns[i]
-        if (nav.header != null || (nav.sheet == null && dy < 0 && atTop)) {
-            nav = nav.moveHeader(dual, dx, dy)
+        val edge = if (nav.details(i)) Edge.Top else layout.edge
+        val next = nextTile(index, list.size, columns[i], dx, dy)
+        val boundary = if (nav.details(i)) nav.row == 0 else next == index
+        if (nav.header != null || (nav.sheet == null && edge.toward(dx, dy) && boundary)) {
+            nav = nav.moveHeader(dual, dx, dy, edge, layout.tabs)
         } else if (nav.sheet != null || nav.details(i)) {
             nav = nav.copy(row = (nav.row + dx + dy).coerceIn(0, options().lastIndex.coerceAtLeast(0)))
         } else {
-            list.getOrNull(nextTile(index, list.size, columns[i], dx, dy))?.let { select(i, it) }
+            list.getOrNull(next)?.let { select(i, it) }
         }
     }
 
@@ -448,7 +463,7 @@ class Session(
         if (launching || nav.sheet != null) return
         val i = nav.browser(nav.owner)
         focus(i)
-        val tabs = Section.tabs
+        val tabs = layout.tabs
         val current = tabs.indexOf(nav.cursors[i].tab)
         section(i, tabs[(current + direction + tabs.size) % tabs.size])
     }

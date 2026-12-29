@@ -4,6 +4,7 @@ import io.github.bdrangova.pixeldust.library.GAME_NATIVE
 import io.github.bdrangova.pixeldust.library.GAME_HUB
 import io.github.bdrangova.pixeldust.library.Section
 import io.github.bdrangova.pixeldust.library.ViewSpec
+import io.github.bdrangova.pixeldust.personalization.Edge
 import kotlinx.serialization.Serializable
 
 enum class Mode { Linked, Independent }
@@ -26,10 +27,12 @@ data class Cursor(
     val parent: Section = Section.Games,
     val title: String? = null,
     val base: ViewSpec = ViewSpec(),
+    // Direct links still need the catalog identity when its tab is hidden.
+    val returnTab: Section? = null,
 ) {
     val inGameHub get() = section == Section.Library && parent == Section.Systems && base.system == GAME_HUB
     val inGameNative get() = section == Section.Library && parent == Section.Systems && base.system == GAME_NATIVE
-    val tab get() = if (section == Section.Library) parent else section
+    val tab get() = if (section == Section.Library) returnTab ?: parent else section
     val scope get() = if (section == Section.Library) title ?: base.label else section.name
     val position get() = positions[section] ?: Position()
     val view get() = filters[section] ?: ViewSpec()
@@ -62,20 +65,20 @@ data class Navigation(
         else -> copy(owner = pane, row = 0, header = null)
     }
 
-    fun headerActions(pane: Int, dual: Boolean) = HeaderAction.entries.filter {
+    fun headerActions(pane: Int, dual: Boolean, tabs: List<Section> = Section.tabs) = HeaderAction.entries.filter {
         when (it) {
             HeaderAction.Settings -> true
             HeaderAction.Switch -> dual
             HeaderAction.New -> !details(pane) && (cursors[pane].section == Section.Collections || cursors[pane].inGameNative || cursors[pane].inGameHub)
-            else -> !details(pane)
+            else -> !details(pane) && (it.tab == null || it.tab in tabs)
         }
-    }
+    }.sortedBy { it.tab?.let(tabs::indexOf) ?: tabs.size }
 
-    fun moveHeader(dual: Boolean, dx: Int, dy: Int): Navigation {
-        if (sheet != null || dy > 0) return copy(header = null)
-        val actions = headerActions(owner, dual)
+    fun moveHeader(dual: Boolean, dx: Int, dy: Int, edge: Edge = Edge.Top, tabs: List<Section> = Section.tabs): Navigation {
+        if (sheet != null || edge.toward(-dx, -dy)) return copy(header = null)
+        val actions = headerActions(owner, dual, tabs)
         val current = header ?: actions.firstOrNull { it.tab == cursors[owner].tab } ?: actions.first()
-        val index = (actions.indexOf(current) + dx).coerceIn(0, actions.lastIndex)
+        val index = (actions.indexOf(current) + (if (edge.vertical) dy else dx)).coerceIn(0, actions.lastIndex)
         return copy(header = actions[index])
     }
 

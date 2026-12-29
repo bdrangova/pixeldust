@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -22,7 +23,7 @@ internal val LocalArt = staticCompositionLocalOf<io.github.bdrangova.pixeldust.a
 internal val LocalCatalog = staticCompositionLocalOf<Catalog> { error("Missing launcher catalog") }
 
 @Composable
-internal fun Icon(entry: Entry, size: Dp) {
+internal fun Icon(entry: Entry, size: Dp, width: Dp = size, crop: Boolean = false) {
     val art = LocalArt.current
     if (art != null) {
         val cover = key(entry.id, art.revision) {
@@ -31,13 +32,15 @@ internal fun Icon(entry: Entry, size: Dp) {
             }
         }
         cover.value?.let {
-            Image(it.asImageBitmap(), "Cover for ${entry.title}", Modifier.size(size).artBackdrop(it))
+            Image(it.asImageBitmap(), "Cover for ${entry.title}", Modifier.size(width, size).artBackdrop(it),
+                contentScale = if (crop) ContentScale.Crop else ContentScale.Fit)
             return
         }
     }
+    val side = minOf(width, size)
     entry.directory?.let { card ->
         val c = LocalPalette.current
-        Canvas(Modifier.size(size)) {
+        Canvas(Modifier.size(side)) {
             val unit = this.size.minDimension / 16f
             fun rect(x: Int, y: Int, w: Int, h: Int, color: Color) {
                 drawRect(color, Offset(unit * x, unit * y), Size(unit * w, unit * h))
@@ -71,7 +74,7 @@ internal fun Icon(entry: Entry, size: Dp) {
             entry.steam != null -> c.ring
             else -> c.accent
         }
-        Box(Modifier.size(size).padding(6.dp).background(c.surface, shape)
+        Box(Modifier.size(side).padding(6.dp).background(c.surface, shape)
             .border(1.dp, c.edge, shape), Alignment.Center) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 5.dp)
                 .background(c.raised, RoundedCornerShape(4.dp)).padding(vertical = 5.dp), Alignment.Center) {
@@ -88,8 +91,8 @@ internal fun Icon(entry: Entry, size: Dp) {
         value = if (entry.available) withContext(Dispatchers.IO) { catalog.icon(entry) } else null
     }
     val icon = bitmap
-    if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(size))
-    else Box(Modifier.size(size), Alignment.Center) {
+    if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(side))
+    else Box(Modifier.size(side), Alignment.Center) {
         Text(entry.title.take(1).uppercase(), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = LocalPalette.current.ring)
     }
 }

@@ -197,3 +197,13 @@ Run `make art-fixture` and install the isolated Art Test APK only on your test d
 - In a disposable library, group a GameNative copy under an Android game. Open the group through Systems → GameNative. The editor should target GameNative and the game override should still use the group ID.
 - Import a local wallpaper and recreate the activity in the editor and again in preview. Check the draft, scope and image. Replace and discard the image and check private wallpaper file counts before restarting. An image needed for Undo must survive.
 - With a harmless sample selected, confirm preview by controller while tapping Save. A late Save tap must never invoke the selected entry.
+
+### Grid and navigation
+
+- On both emulator layouts, then on Thor, test the top, right, bottom and left edges. Move from an outer tile into navigation and back. Reach Settings by controller and touch. Check an empty section, the shorter final row, and linked details.
+- Move and rename a section, hide the active one and preview. Cancel and check the original selection. Save and restart. Check the visible order with L1 and R1, including wraparound. Confirm the final visible tab cannot be hidden. Undo and check names, visibility and ordering.
+- Use two columns and enough apps for multiple pages. Cross a page boundary with the D-pad, tap a page arrow, open Details and go back. Verify the selected item, page and linked details agree. Compare Paged with Automatic on a short list and check touch scrolling in Continuous.
+- Compare wide and portrait art at Fit and Crop. Try top, bottom and hidden captions, all alignments, spacing and automatic width. Check each pane in Independent mode, including the narrower pane with side navigation.
+- With two columns, 84 dp artwork height and 4 dp spacing, page forward and back over short and wrapping titles. Check that the page count stays fixed and adjacent pages never skip entries. Repeat with Automatic.
+- Hide Systems and browse linked games from Settings. Check the visible parent and the Link action after restart. Go back and cycle sections in both directions. With Collections hidden, save a smart collection and check its contents. With Games hidden, import a test folder and verify that Back returns to a visible tab.
+- Rename Apps to Tools. Check the wallpaper scope in the draft and the Search heading after saving. A previously saved section wallpaper should still apply.
