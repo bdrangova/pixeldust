@@ -1,6 +1,13 @@
 package io.github.bdrangova.pixeldust.ui
 
 import android.view.Window
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import io.github.bdrangova.pixeldust.personalization.Screen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.*
@@ -28,7 +35,9 @@ import io.github.bdrangova.pixeldust.navigation.Sheet
 
 @Composable
 fun Launcher(session: Session, window: Window, secondary: Boolean, catalog: Catalog) {
-    val dark = when (session.appearance) {
+    val personal = session.personal
+    val preview = personal?.previewing == true
+    val dark = when (personal?.visible?.palette ?: session.appearance) {
         Appearance.System -> isSystemInDarkTheme()
         Appearance.Night -> true
         Appearance.Frost -> false
@@ -39,32 +48,46 @@ fun Launcher(session: Session, window: Window, secondary: Boolean, catalog: Cata
             isAppearanceLightNavigationBars = !dark
         }
     }
-    val c = if (dark) Night else Frost
+    val base = if (dark) Night else Frost
     val pane = session.nav.pane(secondary, session.dual)
     val owner = session.nav.owner == pane
     val sheet = session.nav.sheet
+    val wall = personal?.visible?.wall(personal.targets(pane), if (secondary) Screen.Companion else Screen.Main)
+    val decorated = wall != null && wall != "Plain" && (sheet == null || preview)
+    val c = if (decorated) base.copy(surface = base.surface.copy(alpha = 0.83f)) else base
     CompositionLocalProvider(LocalArt provides session.artwork, LocalCatalog provides catalog, LocalPalette provides c, LocalContentColor provides c.text) {
         key(pane) {
-            val enabled = owner || sheet == null
-            Column(
-                Modifier.fillMaxSize().background(c.canvas).safeDrawingPadding()
-                    .alpha(if (enabled) 1f else 0.48f).padding(horizontal = 12.dp, vertical = 4.dp),
-            ) {
-                val detail = session.nav.details(pane)
-                val overlay = owner && sheet != null
-                Header(session, pane, overlay, enabled)
-                Column(Modifier.fillMaxSize().pointerInput(pane) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.changes.any { it.pressed && !it.previousPressed }) session.focus(pane)
+            val enabled = !preview && (owner || sheet == null)
+            Box(Modifier.fillMaxSize().background(c.canvas)) {
+                if (decorated) key(wall) {
+                    Wallpaper(wall, personal, c, dark)
+                }
+                Column(
+                    Modifier.fillMaxSize().safeDrawingPadding()
+                        .alpha(if (enabled || preview) 1f else 0.48f).padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    val detail = session.nav.details(pane)
+                    val overlay = !preview && owner && sheet != null
+                    if (preview && owner) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Preview", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                            Chip("${session.mapping.back}  Edit", session::back, selected = true)
+                            Chip("${session.mapping.confirm}  Save", personal::savePreview, primary = true)
                         }
-                    }
-                }) {
-                    if (overlay || detail) {
-                        ActionPanel(session, pane, if (owner) sheet else null, enabled)
-                    } else {
-                        AppGrid(session, pane, enabled)
+                    } else Header(session, pane, overlay, enabled)
+                    Column(Modifier.fillMaxSize().pointerInput(pane) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.any { it.pressed && !it.previousPressed }) session.focus(pane)
+                            }
+                        }
+                    }) {
+                        if (overlay || detail) {
+                            ActionPanel(session, pane, if (overlay) sheet else null, enabled)
+                        } else {
+                            AppGrid(session, pane, enabled)
+                        }
                     }
                 }
             }
@@ -152,4 +175,27 @@ private fun HeaderButton(
             }
         }
     }
+}
+
+@Composable
+private fun Wallpaper(
+    wall: String,
+    personal: io.github.bdrangova.pixeldust.personalization.Personalization,
+    palette: Palette,
+    dark: Boolean,
+) {
+    val gradient = when (wall) {
+        "Aurora" -> listOf(0xFF126675, 0xFF4F46C9, 0xFFDE89F8)
+        "Sunset" -> listOf(0xFFFFC45B, 0xFFF56578, 0xFF5929A3)
+        else -> null
+    }
+    if (gradient != null) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(gradient.map { Color(it) })))
+    } else {
+        val bitmap by produceState<android.graphics.Bitmap?>(null) {
+            value = withContext(Dispatchers.IO) { personal.load(wall) }
+        }
+        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+    Box(Modifier.fillMaxSize().background(palette.canvas.copy(alpha = if (dark) 0.61f else 0.72f)))
 }

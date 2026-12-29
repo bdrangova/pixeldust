@@ -2,7 +2,7 @@
 
 An Android launcher for the AYN Thor. The goal is to browse your library on one or two screens, play a game and return to the same selection.
 
-**M3 · PC client development preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
+**M4 · Personalization preview**. Pixeldust Dev opens as an ordinary Android app. Browse installed apps, keep favorites, change an entry’s role and open it directly. There is no stable release yet.
 
 <img src="docs/launcher.png" width="60%" alt="Apps grid on an Android 13 emulator"> <img src="docs/companion.png" width="38.75%" alt="Linked details on the companion screen">
 
@@ -25,6 +25,16 @@ Tap a tile to select it. Tap it again for details and role changes. Use Open or 
 
 Settings can reverse A/B and X/Y and choose System, Night or Frost. To try Android Home, first open an app and return. Use **Settings → Choose Home app** to open Android’s picker. Return to this picker or Android’s default apps settings to choose your previous Home app.
 
+## Personalize the launcher
+
+Open **Settings → Personalize**. Cycle Palette and Grid density to change both screens. For wallpaper, choose Both, Main or Companion and the scope to edit. Open the desired section or select the game before entering Settings. With independent screens, Both uses the focused screen’s selection to identify the scope.
+
+- Choose Aurora, Sunset or a local still image. Pixeldust keeps a private copy. Game backgrounds take priority over system, section and global backgrounds in that order. Within a scope, a screen-specific choice wins. **Plain** blocks a broader wallpaper and **Inherit** removes that override.
+- **Preview** shows the draft on the connected displays. Confirm saves all changes together. Back returns to editing. Back again discards the draft. The preview disables library actions.
+- **Undo last save** restores the previous appearance, including after a restart. **Reset to defaults** previews the built-in layout before saving. Changing Appearance directly also counts as a save.
+
+Detailed layout editing and portable theme packages are still planned.
+
 ## Library and runners
 
 - Use **Games → Systems → Collections → Favorites → Apps**. Press R1 to move right or L1 to move left, wrapping at either end. Tap a tab to jump to it. Each pane remembers its selection, scroll and filters per tab.
@@ -38,7 +48,7 @@ Settings can reverse A/B and X/Y and choose System, Night or Frost. To try Andro
 
 Open **Settings → Emulators** to see detected apps and the systems each profile covers. Pixeldust includes nine [emulator profiles](docs/emulator-profiles.md). Compatible installed activities appear automatically. Other Android file handlers are labeled separately. Detection alone cannot confirm game or core compatibility.
 
-Recently opened items track handoffs and returns, without claiming verified play time. Custom themes are a later milestone.
+Recently opened items track handoffs and returns, without claiming verified play time.
 
 ## Linking Steam games with GameNative
 

@@ -31,6 +31,7 @@ class Session(
     var appearance by mutableStateOf(prefs.appearance())
         private set
     val library = Library(prefs)
+    internal var personal: io.github.bdrangova.pixeldust.personalization.Personalization? = null
     internal var artwork: io.github.bdrangova.pixeldust.art.Artwork? = null
     val menus = LibraryMenus(this, library)
     internal val gameNative = SteamMenus(this, false)
@@ -261,10 +262,12 @@ class Session(
             nav = nav.copy(swapped = !nav.swapped)
             save()
         },
-        Option("Appearance", appearance.name) {
+        Option("Appearance", (personal?.visible?.palette ?: appearance).name) {
+            personal?.let { return@Option it.cyclePalette() }
             appearance = Appearance.entries[(appearance.ordinal + 1) % Appearance.entries.size]
             prefs.save(appearance)
         },
+        personal?.let { Option("Personalize", it.visible.density.name) { it.open() } },
         Option("Confirm / Back", "${mapping.confirm} / ${mapping.back}") {
             mapping = mapping.copy(reverseConfirm = !mapping.reverseConfirm)
             prefs.save(mapping)
@@ -399,6 +402,7 @@ class Session(
 
     fun move(dx: Int, dy: Int) {
         if (launching) return
+        if (personal?.previewing == true) return
         if (nav.sheet == Sheet.Menu) menus.page?.gallery?.let {
             nav = nav.copy(row = it.move(nav.row, dx, dy))
             return

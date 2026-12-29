@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         session.artwork = io.github.bdrangova.pixeldust.art.Artwork(
             this, session, savedInstanceState?.getString("artTarget"), savedInstanceState?.getBoolean("artBatch") == true,
         )
+        session.personal = io.github.bdrangova.pixeldust.personalization.Personalization(this, session, savedInstanceState)
         folders = FolderController(this, session)
         runners = RunnerController(this, session) { companionWindow?.display }
         session.menus.runner = runners::choose
@@ -172,6 +173,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        session.personal?.saveState(outState)
         outState.putString("artTarget", session.artwork?.picking)
         outState.putBoolean("artBatch", session.artwork?.reviewingBatch == true)
         super.onSaveInstanceState(outState)
@@ -187,6 +189,7 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
         }, RECEIVER_NOT_EXPORTED)
         manager.registerDisplayListener(this, null)
         syncDisplays()
+        session.personal?.restoreEditor()
     }
 
     override fun onResume() {
