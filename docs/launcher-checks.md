@@ -207,3 +207,12 @@ Run `make art-fixture` and install the isolated Art Test APK only on your test d
 - With two columns, 84 dp artwork height and 4 dp spacing, page forward and back over short and wrapping titles. Check that the page count stays fixed and adjacent pages never skip entries. Repeat with Automatic.
 - Hide Systems and browse linked games from Settings. Check the visible parent and the Link action after restart. Go back and cycle sections in both directions. With Collections hidden, save a smart collection and check its contents. With Games hidden, import a test folder and verify that Back returns to a visible tab.
 - Rename Apps to Tools. Check the wallpaper scope in the draft and the Search heading after saving. A previously saved section wallpaper should still apply.
+
+### Visual style and system images
+
+- On a populated grid, choose a wallpaper, Mono, Square focus, Wide spacing, Panel header, Glass panels, Pixel frame and Pill buttons. Preview, return to editing and try Serif, Bold focus, Console and Keycap. Check contrast and focus on a selected tab, a tile and linked actions. Touch the frame and confirm no action fires.
+- Hide selection details and button hints. Save and cold restart. Check the footer and linked subtitle are hidden while the title and actions remain identifiable. Open Details by controller, then Settings via Start and via the navigation bar. Check built-in controls and undo after restart.
+- Choose Search and then Settings as the touch shortcut. Each should open the named screen on the correct pane. Verify preview blocks those touches. Repeat with independent screens and a narrow side rail.
+- In a disposable library, choose a local image for one system. Check the system card and linked icon after removing the source and restarting. Confirm games and a smart collection with the same system filter retain their artwork. Try Use default, Undo and discard. Verify only unreferenced private copies are removed.
+- With Search or Settings selected, confirm the preview reports the shortcut and both visibility choices. Save, then open a directory’s Details by touch without browsing. Check this on one screen and on the narrower independent grid.
+- On a disposable system card, pin a local cover, then save a different system image. Check that the pin stays visible on both screens. Unpin to reveal the system image. Verify Artwork explains how to restore the underlying cover and prevents hidden edits. Choose Use default in System image and save to reveal the original local cover.

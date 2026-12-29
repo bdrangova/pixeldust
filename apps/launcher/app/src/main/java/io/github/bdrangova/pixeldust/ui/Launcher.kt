@@ -2,6 +2,11 @@ package io.github.bdrangova.pixeldust.ui
 
 import android.view.Window
 import io.github.bdrangova.pixeldust.personalization.Edge
+import io.github.bdrangova.pixeldust.personalization.HeaderStyle
+import io.github.bdrangova.pixeldust.personalization.Styling
+import io.github.bdrangova.pixeldust.personalization.Lettering
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -55,8 +60,18 @@ fun Launcher(session: Session, window: Window, secondary: Boolean, catalog: Cata
     val sheet = session.nav.sheet
     val wall = personal?.visible?.wall(personal.targets(pane), if (secondary) Screen.Companion else Screen.Main)
     val decorated = wall != null && wall != "Plain" && (sheet == null || preview)
-    val c = if (decorated) base.copy(surface = base.surface.copy(alpha = 0.83f)) else base
-    CompositionLocalProvider(LocalArt provides session.artwork, LocalCatalog provides catalog, LocalPalette provides c, LocalContentColor provides c.text) {
+    // Recovery, settings and modal actions always use the built-in controls.
+    val style = if (sheet == null || preview) personal?.visible?.styling ?: Styling() else Styling()
+    val font = when (style.font) {
+        Lettering.System -> LocalTextStyle.current.fontFamily
+        Lettering.Serif -> FontFamily.Serif
+        Lettering.Mono -> FontFamily.Monospace
+    }
+    val c = if (decorated) base.copy(surface = base.surface.copy(alpha = style.panels.alpha)) else base
+    CompositionLocalProvider(
+        LocalPersonal provides personal, LocalStyling provides style,
+        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = font),
+        LocalArt provides session.artwork, LocalCatalog provides catalog, LocalPalette provides c, LocalContentColor provides c.text) {
         key(pane) {
             val enabled = !preview && (owner || sheet == null)
             Box(Modifier.fillMaxSize().background(c.canvas)) {
@@ -64,8 +79,8 @@ fun Launcher(session: Session, window: Window, secondary: Boolean, catalog: Cata
                     Wallpaper(wall, personal, c, dark)
                 }
                 Column(
-                    Modifier.fillMaxSize().safeDrawingPadding()
-                        .alpha(if (enabled || preview) 1f else 0.48f).padding(horizontal = 12.dp, vertical = 4.dp),
+                    Modifier.fillMaxSize().safeDrawingPadding().consoleFrame()
+                        .alpha(if (enabled || preview) 1f else 0.48f).padding(horizontal = style.spacing.horizontal.dp, vertical = 4.dp),
                 ) {
                     val detail = session.nav.details(pane)
                     val overlay = !preview && owner && sheet != null
@@ -97,7 +112,7 @@ fun Launcher(session: Session, window: Window, secondary: Boolean, catalog: Cata
 @Composable
 private fun Rail(session: Session, pane: Int, enabled: Boolean) {
     val cursor = session.displayNav.cursors[pane]
-    Column(Modifier.width(108.dp).fillMaxHeight().verticalScroll(rememberScrollState(), enabled = enabled),
+    Column(Modifier.width(108.dp).fillMaxHeight().headerPanel().verticalScroll(rememberScrollState(), enabled = enabled),
         horizontalAlignment = Alignment.CenterHorizontally) {
         session.displayNav.headerActions(pane, session.dual, session.layout.tabs).forEach { action ->
             val label = when (action) {
@@ -116,13 +131,14 @@ private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boole
     val c = LocalPalette.current
     val cursor = session.displayNav.cursors[pane]
     val detail = session.nav.details(pane)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val style = LocalStyling.current
+    BoxWithConstraints(Modifier.fillMaxWidth().headerPanel()) {
         val compact = maxWidth < 790.dp * LocalDensity.current.fontScale
         val shortLabels = maxWidth < 900.dp * LocalDensity.current.fontScale
         val iconOnly = compact || session.dual || shortLabels
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), enabled = enabled),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 4.dp)) {
-            if (overlay || detail || !compact) Brand(iconOnly)
+            if (style.header != HeaderStyle.Minimal && (overlay || detail || !compact)) Brand(iconOnly)
             if (overlay || detail) {
                 val title = when (if (overlay) session.nav.sheet else null) {
                     Sheet.Menu -> session.menus.page?.title.orEmpty()
@@ -147,12 +163,12 @@ private fun Header(session: Session, pane: Int, overlay: Boolean, enabled: Boole
                         HeaderAction.Switch -> when {
                             !enabled -> "In use"
                             compact -> "⇄"
-                            shortLabels -> "Switch"
+                            shortLabels || !style.hints -> "Switch"
                             else -> "Select  ⇄  Switch"
                         }
                         HeaderAction.Settings -> when {
                             compact -> "⚙"
-                            shortLabels -> "Settings"
+                            shortLabels || !style.hints -> "Settings"
                             else -> "Start  ·  Settings"
                         }
                         else -> action.tab?.let(session.layout::label) ?: action.name
@@ -217,11 +233,16 @@ private fun Wallpaper(
 }
 
 @Composable
-internal fun PreviewActions(session: Session, modifier: Modifier = Modifier) {
+internal fun PreviewActions(session: Session, modifier: Modifier = Modifier, summary: String? = null) {
     val personal = session.personal ?: return
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Preview", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-        Chip("${session.mapping.back}  Edit", session::back, selected = true)
-        Chip("${session.mapping.confirm}  Save", personal::savePreview, primary = true)
+    CompositionLocalProvider(LocalStyling provides Styling(), LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily.Default)) {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Text("Preview", fontWeight = FontWeight.Bold)
+                if (summary != null) Text(summary, fontSize = 13.sp, lineHeight = 16.sp)
+            }
+            Chip("${session.mapping.back}  Edit", session::back, selected = true)
+            Chip("${session.mapping.confirm}  Save", personal::savePreview, primary = true)
+        }
     }
 }

@@ -35,6 +35,9 @@ Open **Settings → Personalize**. Cycle Palette and Grid density to change both
 - **Navigation** moves the bar to any edge. Choose a section to rename it, change its order or hide it. Leave a name blank to restore its original label. Keep at least one section visible. Hiding a tab preserves its library data. Start still opens Settings.
 - **Grid** adjusts columns, target tile width, artwork height and shape, spacing, fit or crop, and caption placement and alignment. Selecting a width returns columns to Auto. Each screen fits the requested layout to the available space.
 - **Scrolling** defaults to Continuous. Paged shows the page number and arrows to adjacent pages. Automatic adds those controls only when the grid overflows. Tap an arrow or use the D-pad to move past the current page’s first or last row.
+- **Visual style** changes both displays. Choose System, Serif or Mono, adjust the focus outline and spacing, and try a Console or Pixel frame. Panel opacity applies over wallpaper. Minimal removes the header logo where shown. Panel adds a background to the bar.
+- Choose Keycap or Pill buttons, hide controller hints or hide the selection summary. The footer touch shortcut offers Details, Search or Settings. System and collection cards always keep a Details button alongside Search or Settings. Preview summarizes the footer choices above the grid’s lower edge. The controller still opens Details with Y and Settings with Start using default bindings. Settings and preview controls keep the built-in styling.
+- To replace a system card image, highlight it in Systems, then open **Settings → Personalize → System image**. Choose a local image, preview and save. A pinned cover stays visible until you unpin it. To edit the underlying artwork, choose **Use default** in System image and save. The change leaves games and smart collections alone.
 
 Portable theme packages are still planned.
 

@@ -1,5 +1,6 @@
 package io.github.bdrangova.pixeldust.ui
 
+import io.github.bdrangova.pixeldust.personalization.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,22 +33,55 @@ val Frost = Palette(
 )
 val LocalPalette = staticCompositionLocalOf { Night }
 
+internal val LocalStyling = staticCompositionLocalOf { Styling() }
+internal val LocalPersonal = staticCompositionLocalOf<Personalization?> { null }
+
+@Composable
+internal fun Modifier.consoleFrame(): Modifier {
+    val c = LocalPalette.current
+    return when (LocalStyling.current.frame) {
+        Frame.None -> this
+        Frame.Console -> border(2.dp, c.edge, RoundedCornerShape(22.dp)).padding(4.dp)
+            .border(1.dp, c.ring, RoundedCornerShape(18.dp)).padding(5.dp)
+        Frame.Pixel -> border(4.dp, c.ring).padding(4.dp).border(2.dp, c.accent).padding(4.dp)
+    }
+}
+
+@Composable
+internal fun Modifier.headerPanel(): Modifier =
+    if (LocalStyling.current.header == HeaderStyle.Panel) background(LocalPalette.current.surface, RoundedCornerShape(14.dp))
+    else this
+
 @Composable
 fun Modifier.ring(focused: Boolean, compact: Boolean = false): Modifier {
     val c = LocalPalette.current
-    val shape = RoundedCornerShape(15.dp)
-    return this.then(if (focused) Modifier.background(c.surface, shape).border(2.dp, c.ring, shape)
+    val focus = LocalStyling.current.focus
+    val shape = RoundedCornerShape(if (focus == FocusStyle.Square) 0.dp else 15.dp)
+    val weight = if (focus == FocusStyle.Standard) 2.dp else 4.dp
+    return this.then(if (focused) Modifier.background(c.surface, shape).border(weight, c.ring, shape)
         else Modifier).padding(if (compact) 0.dp else 4.dp)
 }
 
 @Composable
 fun Chip(label: String, onClick: () -> Unit, selected: Boolean = false, primary: Boolean = false, compact: Boolean = false) {
     val c = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
+    val art = LocalStyling.current.buttons
+    val fill = when {
+        primary -> c.accent
+        selected -> c.raised
+        art != ButtonArt.Standard -> c.surface
+        else -> Color.Transparent
+    }
+    val edge = if (art == ButtonArt.Keycap) 2.dp else 1.dp
+    val shape = RoundedCornerShape(when (art) {
+        ButtonArt.Standard -> 12.dp
+        ButtonArt.Keycap -> 5.dp
+        ButtonArt.Pill -> 24.dp
+    })
     Box(
         Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(shape).clickable(onClick = onClick)
-            .background(if (primary) c.accent else if (selected) c.raised else Color.Transparent)
-            .then(if (primary) Modifier.border(1.dp, c.edge, shape) else Modifier)
+            .background(fill)
+            .then(if (primary || art != ButtonArt.Standard) Modifier.border(edge, c.edge, shape) else Modifier)
             .padding(horizontal = if (compact) 4.dp else 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {

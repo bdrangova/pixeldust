@@ -38,7 +38,16 @@ internal data class Look(
     val density: Density = Density.Standard,
     val walls: Map<String, String> = emptyMap(),
     val layout: Layout = Layout(),
+    val styling: Styling = Styling(),
+    val systemImages: Map<String, String> = emptyMap(),
 ) {
+    fun imageFor(entry: Entry): String? =
+        entry.directory?.takeIf { it.kind == "System" }?.view?.system?.let(systemImages::get)
+
+    fun systemImage(system: String, file: String?) = copy(
+        systemImages = if (file == null) systemImages - system else systemImages + (system to file),
+    )
+
     fun wall(scopes: List<Scope>, screen: Screen): String? =
         scopes.asReversed().firstNotNullOfOrNull { walls[it.slot(screen)] ?: walls[it.slot(Screen.Both)] }
 
@@ -49,7 +58,7 @@ internal data class Look(
 @Serializable
 internal data class Looks(val current: Look, val previous: Look? = null) {
     fun files(draft: Look = current) = listOfNotNull(current, previous, draft)
-        .flatMap { it.walls.values }.filter(wallpaperName::matches).toSet()
+        .flatMap { it.walls.values + it.systemImages.values }.filter(wallpaperName::matches).toSet()
 
     fun apply(next: Look) = if (current == next) this else Looks(next, current)
     fun undo() = previous?.let { Looks(it) } ?: this

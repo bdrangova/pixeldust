@@ -24,11 +24,17 @@ internal val LocalCatalog = staticCompositionLocalOf<Catalog> { error("Missing l
 
 @Composable
 internal fun Icon(entry: Entry, size: Dp, width: Dp = size, crop: Boolean = false) {
+    val personal = LocalPersonal.current
+    val file = personal?.visible?.imageFor(entry)
     val art = LocalArt.current
     if (art != null) {
-        val cover = key(entry.id, art.revision) {
+        val cover = key(entry.id, art.revision, file) {
             produceState<android.graphics.Bitmap?>(null) {
-                value = withContext(Dispatchers.IO) { runCatching { art.load(entry.id) }.getOrNull() }
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        art.load(entry.id) { file?.let { personal.load(it, 512) } }
+                    }.getOrNull()
+                }
             }
         }
         cover.value?.let {

@@ -11,6 +11,12 @@ internal enum class Layer { Pinned, Local, SteamGridDB }
 
 internal data class ArtState(val layers: List<Layer>, val match: Int?) {
     val source get() = layers.firstOrNull()
+
+    fun <T : Any> resolve(systemImage: () -> T?, read: (Layer) -> T?): T? {
+        if (Layer.Pinned in layers) read(Layer.Pinned)?.let { return it }
+        systemImage()?.let { return it }
+        return layers.firstNotNullOfOrNull { if (it == Layer.Pinned) null else read(it) }
+    }
 }
 
 // A cache record contains a provider ID followed by the validated image.

@@ -58,12 +58,10 @@ internal class Artwork(private val activity: ComponentActivity, private val sess
     var preview by mutableStateOf<Bitmap?>(null)
         private set
 
-    fun load(id: String): Bitmap? {
-        for (layer in store.state(id).layers) {
-            runCatching { decode(store.read(id, layer)) }.getOrNull()?.let { return it }
+    fun load(id: String, systemImage: () -> Bitmap? = { null }): Bitmap? =
+        store.state(id).resolve(systemImage) { layer ->
+            runCatching { decode(store.read(id, layer)) }.getOrNull()
         }
-        return null
-    }
 
     private fun message(e: Exception) = when (e) {
         is ArtError -> e.reason
@@ -147,9 +145,15 @@ internal class Artwork(private val activity: ComponentActivity, private val sess
     private fun editMenu(entry: Entry, note: String, state: ArtState, formats: List<ArtFormat>) {
         val source = state.source?.name ?: "Default"
         val pinned = state.source == Layer.Pinned
-        menus.menu("Artwork", listOf(entry.title, source, note).filter(String::isNotEmpty).joinToString(" · "), buildList {
+        val custom = session.personal?.visible?.imageFor(entry) != null
+        val status = when {
+            !custom -> source
+            pinned -> "Pinned · Unpin to show your system image"
+            else -> "System image · Select Use default in Personalize → System image to edit artwork"
+        }
+        menus.menu("Artwork", listOf(entry.title, status, note).filter(String::isNotEmpty).joinToString(" · "), buildList {
             if (pinned) add(Option("Unpin cover") { change(entry) { store.remove(entry.id, Layer.Pinned) } })
-            else {
+            else if (!custom) {
                 state.source?.let { layer ->
                     add(Option("Pin cover", layer.name) {
                         change(entry) { store.save(entry.id, Layer.Pinned, store.read(entry.id, layer)) }
