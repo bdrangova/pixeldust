@@ -26,8 +26,19 @@ import io.github.bdrangova.pixeldust.sources.FolderController
 import io.github.bdrangova.pixeldust.backup.*
 import io.github.bdrangova.pixeldust.ui.Launcher
 import kotlinx.coroutines.*
+import java.lang.ref.WeakReference
+
+// Only the isolated performance build supplies an observer.
+internal interface HomeObserver {
+    fun input(event: KeyEvent)
+    fun focused(view: View, id: String, count: Int)
+}
 
 class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
+    private companion object {
+        var current = WeakReference<MainActivity>(null)
+    }
+
     private val manager by lazy { getSystemService(DisplayManager::class.java) }
     private var companionWindow: Presentation? = null
     private lateinit var session: Session
@@ -40,6 +51,14 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android can create a separate Home task while the original launcher
+        // is stopped under the role picker. Retire only our previous activity
+        // so Back from that picker cannot revive a second, stale library.
+        val previous = current.get()
+        current = WeakReference(this)
+        if (previous != null && previous.taskId != taskId && !previous.isDestroyed) {
+            previous.finish()
+        }
         enableEdgeToEdge()
         val store = BackupStore(this)
         session = Session(store.preferences,
@@ -151,8 +170,10 @@ class MainActivity : ComponentActivity(), DisplayManager.DisplayListener {
                 requestFocus()
             }
 
-            override fun dispatchKeyEvent(event: KeyEvent) =
-                controls.handle(event) || super.dispatchKeyEvent(event)
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                (application as? HomeObserver)?.input(event)
+                return controls.handle(event) || super.dispatchKeyEvent(event)
+            }
 
             override fun dispatchTouchEvent(event: MotionEvent) =
                 session.launching || super.dispatchTouchEvent(event)

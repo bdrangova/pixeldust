@@ -246,3 +246,39 @@ The storage probe checks exclusions, history, mappings and consecutive restores.
 - Restore a backup with a different recording preference. Check **Review changes → Remember opened items** and keep local opened titles. After restart, verify that the recording preference changed and the old list is intact.
 - Use a joined emoji in a personal tab name. Verify it survives export and restore. Imported public theme ZIPs retain their own label rules.
 - The storage probe also exercises declined history titles, disconnected folder rules, pinned system and collection cards, duplicate cover names and a damaged private image. The damaged image should stop export before the app opens its output stream.
+
+## Home and focus timing
+
+Run on the dedicated single and dual AVDs first. Use a fresh **Pixeldust Home Test** install. This debug-derived variant has its own data and no internet permission. It creates 1,000 offline Game Boy records in its private index on first launch. Leave the first tile selected. Never use this probe as the default Home during the timing loop.
+
+```sh
+make home-probe
+adb -s "$SERIAL" install apps/launcher/app/build/outputs/apk/homeProbe/app-homeProbe.apk
+adb -s "$SERIAL" shell am start -W -n io.github.bdrangova.pixeldust.homeprobe/io.github.bdrangova.pixeldust.MainActivity
+# Wait for Orbit probe-0000 and confirm the focus outline.
+python3 tooling/home_probe.py "$SERIAL"
+adb -s "$SERIAL" uninstall io.github.bdrangova.pixeldust.homeprobe
+```
+
+Record the APK SHA-256, OS, hardware, displays and every sample. The runner force-stops only the probe and requires 20 cold process starts. Every other run repeats the production indexer on synthetic documents in a background thread. This stresses CPU and allocation without measuring storage or provider speed. Both frame callbacks must observe the expected scan state. Every launch has a fresh identifier so a reused process ID cannot supply an old result. Before each arrow key the runner checks that Home Test has focus on display 0. If another window takes focus, the runner stops. A missing sample invalidates the run. Investigate it before repeating the entire series.
+
+- Cold measures Android process start to the committed frame with the first selected game after catalog discovery. Target at most 2,000 ms. Count every miss.
+- Focus measures the injected Right event timestamp to the committed frame selecting the second game. Compare the 19th sorted value out of 20 to 100 ms. Report the maximum and individual misses too.
+- Frame submission approximates visible response. It excludes panel latency. Confirm the ring visually and check the linked pane follows. These explicit LAUNCHER starts exclude time before process creation. They cannot establish boot time, default Home routing or release performance.
+
+### Hardware recovery
+
+With owner approval, record the original Home component and confirm access to Android Settings before changing defaults. Use Dev for the following checks, separately from the timing loop.
+
+1. Open a title and return. Confirm selection and Settings access. Use Choose Home app to select Dev temporarily.
+2. Press Home repeatedly from another app and from Pixeldust. Check for one launcher task, responsive focus, linked details and a working Settings route.
+3. Check sleep and wake, process recovery and a real cold boot through unlock. Include a disconnected start. Confirm library and selection survive. Record any unlock, network or firmware limitations.
+4. Restore the original Home via Android settings and verify the resolved component and Home key. Remove the isolated test install. Record any outstanding checks individually.
+
+### Regression check for two launcher tasks
+
+Use a disposable emulator library with two unstarred entries and an owner-approved temporary Home switch. Record the original Home first.
+
+1. Select the second entry in ordinary Dev, then choose Dev as Home. In Home, move to the first entry and favorite it.
+2. Open Android Settings, press Home, then repeat Home four times. Open Recents. If the Home picker thumbnail remains, open it and back out. The earlier Dev session must never resume with the second selection.
+3. Return Home and favorite the second entry. Both entries must remain in Favorites after reboot. Verify both displays when available. Remove the two test favorites and restore the original Home.

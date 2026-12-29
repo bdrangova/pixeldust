@@ -23,7 +23,8 @@ check-workspace:
 android:
 	cd apps/launcher && ./gradlew :app:assembleDebug
 
-check-android:
+check-android: home-probe
+	python3 -B tooling/test_home_probe.py
 	cd apps/launcher && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
 avd:
@@ -57,3 +58,7 @@ art-fixture:
 .PHONY: theme-probe
 theme-probe:
 	cd apps/launcher && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+
+.PHONY: home-probe
+home-probe:
+	cd apps/launcher && ./gradlew :app:assembleHomeProbe
