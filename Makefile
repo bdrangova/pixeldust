@@ -53,3 +53,7 @@ gamenative-fixture:
 .PHONY: art-fixture
 art-fixture:
 	bash tooling/art-fixture.sh
+
+.PHONY: theme-probe
+theme-probe:
+	cd apps/launcher && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
