@@ -277,7 +277,7 @@ internal class Personalization(
                     activity.contentResolver.openInputStream(uri)!!.use { input ->
                         readTheme(input, activity.cacheDir) { bytes ->
                             ensureActive()
-                            decode(bytes, 1920).recycle()
+                            decode(bytes, ThemeLimits.renderEdge).recycle()
                             folder.mkdirs()
                             val file = File.createTempFile("theme", ".img", folder)
                             files.add(file)
@@ -337,7 +337,7 @@ internal class Personalization(
                 val file = withContext(Dispatchers.IO) {
                     require(uri.scheme == "content")
                     val data = activity.contentResolver.openInputStream(uri)!!.use { it.limited() }
-                    decode(data, 1920)
+                    decode(data, ThemeLimits.renderEdge)
                     folder.mkdirs()
                     File.createTempFile("wall", ".img", folder).also {
                         temporary = it
@@ -375,7 +375,7 @@ internal class Personalization(
         }
     }
 
-    fun load(name: String, maxEdge: Int = 1920) = runCatching {
+    fun load(name: String, maxEdge: Int = ThemeLimits.renderEdge) = runCatching {
         require(name.matches(wallpaperName))
         decode(File(folder, name).readBytes(), maxEdge)
     }.onFailure {

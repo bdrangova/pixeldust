@@ -1,6 +1,5 @@
 package io.github.bdrangova.pixeldust.personalization
 
-import io.github.bdrangova.pixeldust.art.limited
 import io.github.bdrangova.pixeldust.library.Section
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -9,7 +8,6 @@ import java.io.InputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipFile
 
-private const val MB = 1024 * 1024
 private val asset = Regex("assets/[a-zA-Z0-9_-]{1,48}[.]png")
 private val slots = Screen.entries.flatMap { screen ->
     (listOf("global") + Section.tabs.map { "tab:$it" }).map { "$screen:$it" }
@@ -74,7 +72,7 @@ internal fun readTheme(input: InputStream, cache: File, stage: (ByteArray) -> St
     try {
         archive.outputStream().use { out ->
             val buffer = ByteArray(8192)
-            var remaining = 16 * MB
+            var remaining = ThemeLimits.archiveBytes
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
@@ -84,26 +82,41 @@ internal fun readTheme(input: InputStream, cache: File, stage: (ByteArray) -> St
             }
         }
         return ZipFile(archive).use { zip ->
-            require(zip.size() in 1..9)
+            require(zip.size() in 1..(ThemeLimits.images + 1))
             val entries = zip.entries().asSequence().associateBy { it.name }
             require(entries.size == zip.size())
-            var remaining = 24 * MB
-            fun bytes(path: String, limit: Int): ByteArray {
+            // Reject oversized packages before decoding or staging the first wallpaper.
+            for ((path, entry) in entries) {
+                val limit = if (path == "theme.json") ThemeLimits.manifestBytes else ThemeLimits.imageBytes
+                require(entry.size in 1..limit.toLong())
+            }
+            require(entries.values.sumOf { it.size } <= ThemeLimits.expandedBytes)
+            fun bytes(path: String): ByteArray {
                 val entry = entries.getValue(path)
-                val bound = minOf(limit, remaining)
-                require(entry.size in 1..bound.toLong())
-                val data = zip.getInputStream(entry).use { it.limited(bound) }
-                require(data.size.toLong() == entry.size && CRC32().apply { update(data) }.value == entry.crc)
-                remaining -= data.size
+                val data = ByteArray(entry.size.toInt())
+                zip.getInputStream(entry).use { stream ->
+                    var offset = 0
+                    while (offset < data.size) {
+                        val count = stream.read(data, offset, data.size - offset)
+                        require(count > 0)
+                        offset += count
+                    }
+                    require(stream.read() == -1)
+                }
+                require(CRC32().apply { update(data) }.value == entry.crc)
                 return data
             }
-            val theme = Json.decodeFromString<Theme>(bytes("theme.json", 32768).decodeToString(throwOnInvalidSequence = true))
+            val manifest = bytes("theme.json").decodeToString(throwOnInvalidSequence = true)
+            val theme = Json.decodeFromString<Theme>(manifest)
             theme.validate()
             val paths = theme.look.walls.values.filter(asset::matches).toSet()
             require(entries.keys == paths + "theme.json")
+            var decoded = 0L
             val local = paths.associateWith { path ->
-                val data = bytes(path, 8 * MB)
-                require(data.size >= 8 && data.copyOf(8).contentEquals(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)))
+                val data = bytes(path)
+                decoded += ThemeLimits.cost(data)
+                if (decoded > ThemeLimits.decodedBytes)
+                    throw ThemeError("Theme exceeds 32 MiB decoded. Use fewer or smaller wallpapers.")
                 stage(data)
             }
             theme.copy(look = theme.look.copy(walls = theme.look.walls.mapValues { local[it.value] ?: it.value }))

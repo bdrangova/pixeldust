@@ -15,7 +15,11 @@ class ThemeTest {
     @get:Rule val cache = TemporaryFolder()
     private val minimal = Theme(1, "Paper", "Tester", 1, look = Look(palette = Appearance.Frost))
     private val image = "assets/sky.png"
-    private val signature = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)
+    private fun header(width: Int, height: Int, depth: Int = 8) = java.nio.ByteBuffer.allocate(33)
+        .put(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)).putInt(13).putInt(0x49484452)
+        .putInt(width).putInt(height).put(depth.toByte()).array()
+    private val signature = header(1, 1)
+
     private val rich = minimal.copy(optional = listOf("motion"), required = listOf("grid"),
         look = Look(walls = mapOf("Both:global" to image, "Main:tab:Apps" to image)))
     private var staged = 0
@@ -38,6 +42,45 @@ class ThemeTest {
         } finally {
             assertEquals(0, cache.root.listFiles()!!.size)
         }
+    }
+
+    @Test fun studioLimitsMatchImporter() {
+        val expected = Json.decodeFromString<Map<String, Int>>(
+            java.io.File("../../../packages/theme-contract/limits.json").readText())
+        with(ThemeLimits) {
+            assertEquals(expected, mapOf("archiveBytes" to archiveBytes, "expandedBytes" to expandedBytes,
+                "manifestBytes" to manifestBytes, "imageBytes" to imageBytes, "images" to images,
+                "sourceEdge" to sourceEdge, "sourcePixels" to sourcePixels, "renderEdge" to renderEdge,
+                "decodedBytes" to decodedBytes))
+        }
+    }
+
+    @Test fun chargesTargetPixelsAndHigherPrecisionBeforeDecode() {
+        assertEquals(1920L * 1280 * 4, ThemeLimits.cost(header(6000, 4000)))
+        assertEquals(1920L * 8, ThemeLimits.cost(header(1, 8192, 16)))
+        assertThrows(ThemeError::class.java) { ThemeLimits.cost(header(8193, 1)) }
+        assertThrows(ThemeError::class.java) { ThemeLimits.cost(header(6000, 4001)) }
+        assertThrows(IllegalArgumentException::class.java) { ThemeLimits.cost(header(-1, 1)) }
+    }
+
+    @Test fun stopsBeforeStagingTheFirstOverBudgetPath() {
+        val walls = mapOf("Main:global" to image, "Both:global" to image,
+            "Companion:global" to "assets/b.png", "Both:tab:Apps" to "assets/c.png")
+        val theme = minimal.copy(look = Look(walls = walls))
+        val assets = walls.values.associateWith { header(1920, 1920) }
+        val error = assertThrows(ThemeError::class.java) { read(theme, assets) }
+        assertTrue(error.message!!.contains("32 MiB"))
+        assertEquals(2, staged)
+    }
+
+    @Test fun checksCombinedEntrySizesBeforeStaging() {
+        val walls = mapOf("Main:global" to image, "Companion:global" to "assets/b.png",
+            "Both:tab:Apps" to "assets/c.png")
+        val data = signature.copyOf(ThemeLimits.imageBytes)
+        assertThrows(IllegalArgumentException::class.java) {
+            read(minimal.copy(look = Look(walls = walls)), walls.values.associateWith { data })
+        }
+        assertEquals(0, staged)
     }
 
     @Test fun minimalAndRichUsePrivateNamesAndStageSharedImagesOnce() {
